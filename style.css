@@ -116,3 +116,4 @@ body {
 
 .tests li.unknown { color: var(--dim); }
 .tests li.stale { opacity: 0.6; font-style: italic; }
+.overlay input.share { display: block; width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; font: inherit; color: inherit; background: #05080a; border: 1px solid var(--amber); }

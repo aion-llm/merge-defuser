@@ -2,6 +2,7 @@
   "use strict";
   var L = window.MDLogic;
   var order = L.levelOrder(window.MDScenarios);
+  var variant = "", label = "";
   var mode = L.modeFromSearch(window.location.search);
   var run = L.newRun();
   var store = null;
@@ -177,7 +178,7 @@
       var left = L.remaining(timer, now());
       var res = L.clearLevel(run, hunkCount, left, clean, mode);
       run = res.run;
-      if (store) L.saveBest(store, mode, run.score);
+      if (store) L.saveBest(store, mode, run.score, variant);
       memory = L.remember(memory, scenario, choices);
       phase = "won";
       showWin(res.gained, left);
@@ -187,6 +188,7 @@
         (d.panel.undecided === 1 ? "" : "s") + " still in the file.";
     } else {
       clean = false;
+      run = L.recordHotfix(run);
       timer = L.penalize(timer, L.WRONG_DEPLOY_PENALTY);
       verdict.className = "verdict bad";
       verdict.textContent = "\u2717 DEPLOY FAILED. " + (d.panel.total - d.panel.passed) +
@@ -233,7 +235,7 @@
 
   function updateScore() {
     scoreEl.textContent = L.modeOf(mode).name + " | " + levelLabel() + " | score " + run.score +
-      " | streak " + run.streak + " | best " + (store ? L.loadBest(store, mode) : 0);
+      " | streak " + run.streak + " | best " + (store ? L.loadBest(store, mode, variant) : 0);
   }
 
   function startLevel() {
@@ -282,9 +284,30 @@
       L.formatTime(left) + " left on the fuse."));
     overlay.appendChild(el("p", null, "+" + gained + " points | total " + run.score +
       " | streak " + run.streak + (clean ? "" : " (a failed deploy broke the streak)")));
+    if (last) addShare();
     overlay.appendChild(last ? panelButton("PLAY AGAIN", showStart)
                              : panelButton("NEXT LEVEL", startLevel));
     overlay.lastChild.focus();
+  }
+
+  // The share line in a selectable box, with a copy button.
+  function addShare() {
+    var line = L.shareLine(run, order.length, label);
+    var box = el("input", "share");
+    box.type = "text";
+    box.readOnly = true;
+    box.value = line;
+    box.setAttribute("aria-label", "Share line");
+    var status = el("p", "dim", "");
+    status.setAttribute("role", "status");
+    var btn = panelButton("COPY SHARE LINE", function () {
+      L.copyShare(navigator, line, function () { box.focus(); box.select(); }).then(function (how) {
+        status.textContent = how === "copied" ? "Copied." : "Selected. Press Ctrl+C (or Cmd+C) to copy.";
+      });
+    });
+    overlay.appendChild(box);
+    overlay.appendChild(btn);
+    overlay.appendChild(status);
   }
 
   function lose() {
@@ -313,13 +336,25 @@
   }
 
   // ---- start screen: pick a mode (?mode=friday skips it) ----
-  function begin(id) {
+  // opts: { seed, label } picks five scenarios from a seed; none plays them all.
+  function begin(id, opts) {
     mode = id;
+    if (opts && opts.seed !== undefined) {
+      order = L.pickScenarios(window.MDScenarios, opts.seed);
+      variant = opts.variant; label = opts.label;
+    } else {
+      order = L.levelOrder(window.MDScenarios);
+      variant = ""; label = "";
+    }
     run = L.newRun();
     memory = {};
-    titleEl.textContent = L.modeTitle(mode);
+    titleEl.textContent = L.modeTitle(mode) + (label ? " (" + label + ")" : "");
     document.title = "merge-defuser (" + L.modeOf(mode).name + ")";
     startLevel();
+  }
+
+  function dailyOpts(date) {
+    return { seed: L.seedForDate(date), variant: "daily-" + date, label: "daily " + date };
   }
 
   function showStart() {
@@ -337,6 +372,11 @@
       overlay.appendChild(b);
       overlay.appendChild(el("p", "dim", m.blurb + " Best: " + (store ? L.loadBest(store, id) : 0) + "."));
     });
+    var date = L.utcDateString(new Date());
+    var daily = panelButton("DAILY (3)", function () { begin("normal", dailyOpts(date)); });
+    overlay.appendChild(daily);
+    overlay.appendChild(el("p", "dim", "Five scenarios, the same for everyone on " + date + " (UTC). Best today: " +
+      (store ? L.loadBest(store, "normal", "daily-" + date) : 0) + "."));
     overlay.querySelector("button").focus();
     renderPowerups();
   }
@@ -345,8 +385,12 @@
     if (phase !== "start" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "1") begin("normal");
     else if (e.key === "2") begin("friday");
+    else if (e.key === "3") begin("normal", dailyOpts(L.utcDateString(new Date())));
   });
 
   setInterval(tick, 250);
-  if (/[?&]mode=/.test(window.location.search)) begin(mode); else showStart();
+  var urlSeed = L.seedFromSearch(window.location.search);
+  if (urlSeed !== null) begin(mode, { seed: urlSeed, variant: "seed-" + urlSeed, label: "seed " + urlSeed });
+  else if (/[?&]mode=/.test(window.location.search)) begin(mode);
+  else showStart();
 })();

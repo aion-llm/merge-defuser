@@ -64,7 +64,7 @@ when a scenario:
 
 ## Status
 
-Work in progress: the terminal shell, sixteen scenarios, the fuse, levels, power-ups and trap scenarios exist; the
+Work in progress: the terminal shell, 28 scenarios, the fuse, levels, power-ups and trap scenarios exist; the
 playable board is next.
 
 ## License
