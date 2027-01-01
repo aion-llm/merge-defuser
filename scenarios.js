@@ -310,6 +310,121 @@
         { name: "release notes say v3", pass: [[1, ["theirs"]]] }
       ],
       solution: ["theirs", "theirs"]
+    },
+    {
+      id: "double-lock", title: "Lock, Lock, Who's There", difficulty: 2, trap: { hunk: 0, choice: "both" },
+      brief: "Both branches took the lock. Taking it twice is how you meet the deadlock.",
+      segments: [
+        T(["function update(mutex) {"]),
+        H(S("fix: take the lock with a timeout", "written after an outage",
+              ["  lock(mutex, 100);"]),
+          S("fix: take the lock", "written before the outage",
+              ["  lock(mutex);"])),
+        T(["  write();"]),
+        H(S("fix: always release", "the on-call",
+              ["  unlock(mutex);"]),
+          S("chore: release later", "an optimist",
+              ["  // TODO unlock"])),
+        H(S("chore: log the lock", "the intern",
+              ["  log(\"locked\");"]),
+          S("chore: log the unlock", "the intern, later",
+              ["  log(\"unlocked\");"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "locks exactly once", pass: [[0, ["ours", "theirs"]]] },
+        { name: "gives up after 100 ms instead of waiting forever", pass: [[0, ["ours"]]] },
+        { name: "the lock is always released", pass: [[1, ["ours"]]] },
+        { name: "logs the lock", pass: [[2, ["ours", "both"]]] },
+        { name: "logs the unlock", pass: [[2, ["theirs", "both"]]] }
+      ],
+      solution: ["ours", "ours", "both"]
+    },
+    {
+      id: "half-a-migration", title: "Half a Migration", difficulty: 2, trap: { hunk: 0, choice: "ours" },
+      brief: "The column was renamed in one branch and its reader in the other. Check the notes.",
+      segments: [
+        T(["function nameOf(id) {"]),
+        H(S("chore: keep the old column name", "no migration yet",
+              ["  const row = db(\"SELECT user_name FROM users\", id);"]),
+          S("refactor: rename the column (migration 12)", "the migration ran on Tuesday",
+              ["  const row = db(\"SELECT username FROM users\", id);"])),
+        H(S("chore: keep reading user_name", "no migration yet",
+              ["  return row.user_name;"]),
+          S("refactor: read username", "the migration ran on Tuesday",
+              ["  return row.username;"])),
+        T(["}"]),
+        H(S("chore: drop the backup table", "a tidy person",
+              ["DROP TABLE users_backup;"]),
+          S("chore: keep the backup until Monday", "a survivor",
+              ["-- keep users_backup until Monday"]))
+      ],
+      tests: [
+        { name: "the query asks for the column that exists after migration 12", pass: [[0, ["theirs"]]] },
+        { name: "the reader reads the field the query returns", pass: [[1, ["theirs"]]] },
+        { name: "never drops the only backup", pass: [[2, ["theirs", "none"]]] },
+        { name: "leaves a reminder about the backup", pass: [[2, ["theirs", "both"]]] }
+      ],
+      solution: ["theirs", "theirs", "theirs"]
+    },
+    {
+      id: "loved-import", title: "Unused (Used)", difficulty: 2, trap: { hunk: 0, choice: "ours" },
+      brief: "An import was deleted as unused. A second branch started using it. Debug prints are in the way.",
+      segments: [
+        H(S("chore: drop unused import", "a linter",
+              []),
+          S("chore: keep the time import", "a human",
+              ["import { sleep } from \"./time\";"])),
+        T(["async function poll() {"]),
+        H(S("fix: wait between polls", "written after an outage",
+              ["  await sleep(200);"]),
+          S("perf: no waiting, we are optimists", "written before the outage",
+              ["  // no waiting"])),
+        H(S("debug: here 1", "forgotten",
+              ["  console.log(\"here 1\");"]),
+          S("debug: here 2", "forgotten, twice",
+              ["  console.log(\"here 2\");"])),
+        T(["  return fetchOnce();", "}"])
+      ],
+      tests: [
+        { name: "waits between polls", pass: [[1, ["ours"]]] },
+        { name: "sleep is imported when it is used", pass: [[0, ["theirs", "both"]]] },
+        { name: "sleep is imported only once", pass: [[0, ["theirs"]]] },
+        { name: "ships without debug prints", pass: [[2, ["none"]]] }
+      ],
+      solution: ["theirs", "ours", "none"]
+    },
+    {
+      id: "key-collector", title: "Duplicate Keys", difficulty: 3, trap: { hunk: 0, choice: "both" },
+      brief: "A config merge where TAKE BOTH would define the same key twice. Some of this you have seen before.",
+      segments: [
+        T(["const config = {"]),
+        H(S("fix: shorter timeout", "the on-call",
+              ["  timeout: 30,"]),
+          S("fix: longer timeout", "the slow exporter's owner",
+              ["  timeout: 300,"])),
+        H(S("fix: final (2)", "the same person",
+              ["  retries: 3,"]),
+          S("fix: final (3)", "the same person, later",
+              ["  retries: 30,"])),
+        H(S("revert \"revert\"", "a weary reviewer",
+              ["  debug: true,"]),
+          S("revert \"revert \\\"revert\\\"\"", "a wearier reviewer",
+              ["  debug: false,"])),
+        H(S("fix: keep data in the EU", "legal",
+              ["  region: \"eu\","]),
+          S("perf: the US is closer", "a hopeful engineer",
+              ["  region: \"us\","])),
+        T(["};"])
+      ],
+      tests: [
+        { name: "gives up within 30 seconds", pass: [[0, ["ours"]]] },
+        { name: "gives up after a few retries, not thirty", pass: [[1, ["ours"]]] },
+        { name: "ships with debug off", pass: [[2, ["theirs"]]] },
+        { name: "customer data stays in the EU", pass: [[3, ["ours"]]] },
+        { name: "defines each key once", pass: [[0, ["ours", "theirs"]], [1, ["ours", "theirs"]], [2, ["ours", "theirs"]], [3, ["ours", "theirs"]]] }
+      ],
+      solution: ["ours", "ours", "theirs", "ours"]
     }
   ];
 

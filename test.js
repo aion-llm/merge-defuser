@@ -3,7 +3,7 @@ var assert = require("assert");
 var L = require("./logic.js");
 var scenarios = require("./scenarios.js");
 
-var TRAPS_EXPECTED = 4;
+var TRAPS_EXPECTED = 8;
 var failures = 0;
 function check(name, fn) {
   try { fn(); console.log("ok   " + name); }
