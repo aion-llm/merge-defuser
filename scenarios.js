@@ -425,7 +425,136 @@
         { name: "defines each key once", pass: [[0, ["ours", "theirs"]], [1, ["ours", "theirs"]], [2, ["ours", "theirs"]], [3, ["ours", "theirs"]]] }
       ],
       solution: ["ours", "ours", "theirs", "ours"]
-    }
+    },
+    {
+      id: "tea-timer", title: "Steeping", difficulty: 1,
+      brief: "The kettle app has two ideas about how long tea takes.",
+      segments: [
+        T(["function steepTime(tea) {"]),
+        H(S("feat: five minutes for everyone", "the coffee person",
+              ["  return 5 * 60;"]),
+          S("fix: green tea is not black tea", "the tea person",
+              ["  return tea.kind === \"green\" ? 3 * 60 : 4 * 60;"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "green tea steeps for three minutes", pass: [[0, ["theirs"]]] },
+        { name: "returns seconds", pass: [[0, ["ours", "theirs"]]] }
+      ],
+      solution: ["theirs"]
+    },
+    {
+      id: "off-by-oh", title: "One Too Many", difficulty: 1,
+      brief: "The loop reads one item past the end. The item is not there.",
+      segments: [
+        T(["function shout(items) {"]),
+        H(S("fix: visit every item", "written at 2am",
+              ["  for (let i = 0; i <= items.length; i++) {"]),
+          S("fix: stop at the end", "written after coffee",
+              ["  for (let i = 0; i < items.length; i++) {"])),
+        T(["    console.log(items[i].toUpperCase());", "  }", "}"])
+      ],
+      tests: [
+        { name: "does not read past the end of the list", pass: [[0, ["theirs"]]] },
+        { name: "opens the loop exactly once", pass: [[0, ["ours", "theirs"]]] }
+      ],
+      solution: ["theirs"]
+    },
+    {
+      id: "upside-down", title: "Sorted Out", difficulty: 1,
+      brief: "The leaderboard and its footer disagree about what first place means.",
+      segments: [
+        T(["function leaderboard(scores) {"]),
+        H(S("fix: highest score first", "the player who is winning",
+              ["  const ranked = scores.sort((a, b) => b - a);"]),
+          S("refactor: lowest score first", "the player who is not",
+              ["  const ranked = scores.sort((a, b) => a - b);"])),
+        T(["  // footer"]),
+        H(S("chore: say who won", "the intern",
+              ["  return \"Winner: \" + ranked[0];"]),
+          S("chore: say nothing", "the intern, shy",
+              ["  return \"\";"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "first place has the highest score", pass: [[0, ["ours"]]] },
+        { name: "the page names a winner", pass: [[1, ["ours"]]] },
+        { name: "the function returns once", pass: [[1, ["ours", "theirs"]]] }
+      ],
+      solution: ["ours", "ours"]
+    },
+    {
+      id: "quiet-please", title: "Quiet Please", difficulty: 1,
+      brief: "Someone left the debugging on. Someone else left it on louder.",
+      segments: [
+        T(["function save(doc) {"]),
+        H(S("debug: print the whole document", "forgotten",
+              ["  console.log(doc);"]),
+          S("debug: print the whole document, pretty", "forgotten, formatted",
+              ["  console.log(JSON.stringify(doc, null, 2));"])),
+        T(["  return store.put(doc);", "}"])
+      ],
+      tests: [
+        { name: "ships without debug prints", pass: [[0, ["none"]]] },
+        { name: "still saves the document", pass: [[0, ["ours", "theirs", "both", "none"]]] }
+      ],
+      solution: ["none"]
+    },
+    {
+      id: "stale-cache", title: "Cache Me If You Can", difficulty: 2,
+      brief: "Three people fixed the same slow page. The page is now fast and wrong.",
+      segments: [
+        T(["function loadProfile(id) {"]),
+        H(S("perf: remember profiles forever", "written at 2am",
+              ["  const ttl = Infinity;"]),
+          S("fix: forget profiles after a minute", "the support team",
+              ["  const ttl = 60;"])),
+        H(S("fix: cache by user id", "written after standup",
+              ["  const key = \"profile:\" + id;"]),
+          S("fix: cache by nothing", "a hopeful engineer",
+              ["  const key = \"profile\";"])),
+        H(S("chore: count hits under the old name", "the dashboard fan",
+              ["  metrics.count(\"profile.hit\");"]),
+          S("chore: count hits under a new name", "the dashboard fan, later",
+              ["  metrics.count(\"profile.hits\");"])),
+        T(["  return cache.get(key, ttl, () => fetchProfile(id));", "}"])
+      ],
+      tests: [
+        { name: "a changed name shows up within a minute", pass: [[0, ["theirs"]]] },
+        { name: "two users never share a cache entry", pass: [[1, ["ours"]]] },
+        { name: "the existing dashboard keeps its counter name", pass: [[2, ["ours"]]] },
+        { name: "builds a key and a ttl", pass: [[0, ["ours", "theirs"]], [1, ["ours", "theirs"]]] }
+      ],
+      solution: ["theirs", "ours", "ours"]
+    },
+    {
+      id: "both-hands", title: "Both Hands", difficulty: 2,
+      brief: "Two people added different imports. Both are needed. One also added a duplicate.",
+      segments: [
+        H(S("feat: import the mailer", "the notifications team",
+              ["import { send } from \"./mailer\";"]),
+          S("feat: import the logger", "the observability team",
+              ["import { log } from \"./logger\";"])),
+        T(["", "export function notify(user) {"]),
+        H(S("feat: email the user", "the notifications team",
+              ["  send(user.email, \"hello\");"]),
+          S("feat: email the user, but quietly", "the notifications team, later",
+              ["  send(user.email, \"hello\", { quiet: true });"])),
+        H(S("feat: log the send", "the observability team",
+              ["  log(\"sent to\", user.id);"]),
+          S("feat: log the send, with the password", "a very tired engineer",
+              ["  log(\"sent to\", user.id, user.password);"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "the mailer is imported", pass: [[0, ["ours", "both"]]] },
+        { name: "the logger is imported", pass: [[0, ["theirs", "both"]]] },
+        { name: "a loud hello is sent", pass: [[1, ["ours"]]] },
+        { name: "logs never contain passwords", pass: [[2, ["ours"]]] },
+        { name: "each call happens once", pass: [[1, ["ours", "theirs"]], [2, ["ours", "theirs"]]] }
+      ],
+      solution: ["both", "ours", "ours"]
+    },
   ];
 
   if (typeof module !== "undefined" && module.exports) module.exports = scenarios;
