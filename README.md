@@ -1,45 +1,65 @@
 # merge-defuser
 
-> Two branches. One conflict. Forty seconds.
+> Two branches. One conflict. The fuse is already burning.
 
 A small logic puzzle about release-day panic. A merge conflict is on screen,
-the deploy fuse is burning, and the tests are red. For each conflict hunk you
+the deploy fuse is burning, and the tests are red. For each conflict you
 choose: take ours, take theirs, take both, or drop both. Make every test pass
 before the fuse runs out.
 
 **This is satire.** It is a joke game about the feeling of a Friday 17:00
 deploy, not git advice. Real merges deserve real reading, real tests and a
-calmer afternoon.
+calmer afternoon. Everything in it (text, art, mechanics) is original.
 
-## How it plays
+![Start screen with three modes](media/start.png)
+![A conflict with four choices, the tests panel and the deploy button](media/desktop.png)
 
-- Pick a side for each conflict (keys 1-4, arrows to move). Nothing tells you
-  whether you are right: the tests panel shows only the **last run**, and at
-  the start it says "not run yet".
-- **Run tests** (`t`) refreshes the panel but costs 5 seconds, and you only
-  get a few runs per level. Reason from test names, commit notes and function
-  names first.
-- **Power-ups**, each limited per level: `r` **rerere** re-applies a
-  resolution you recorded by winning an earlier level, but only for a conflict
-  you have really solved before (no match, no use spent); `b` **blame**
-  reveals who wrote each side of the focused conflict ("written at 2am");
-  `t` is run tests. Remaining uses are shown on the buttons.
-- **Deploy** (Enter) with conflicts left is refused; deploying with red tests
-  rolls back and costs 10 seconds. All green wins the level.
+<img src="media/phone-390.png" alt="The same level at 390 pixels wide" width="260">
 
-- Clues live in the data: commit messages, test names and function names
-  tell you which side is right.
-- Some hunks are traps (two sides that add the same function, a deleted line
-  another hunk still needs).
-- Everything is original: the text, the art and the mechanics. It is a code
-  reading puzzle, nothing more.
+## Run it
+
+Open `index.html` in a browser. No build step, no dependencies, no network
+calls, no tracking. Scores stay in your browser's `localStorage`.
+
+## How to play
+
+1. Pick a mode: **Normal**, **Friday 17:00** or **Daily** (five scenarios, the
+   same for everyone on that UTC date; `?seed=N` gives a shareable set).
+2. Each level is a short file with 1-4 conflicts. Read the commit note on each
+   side, the test names and the function names: the clues live in the data.
+   Nothing tells you whether you are right; the tests panel only shows the
+   **last run**, and at the start it says "not run yet".
+3. Choose for every conflict, then **deploy**. Conflicts left in the file are
+   refused. Deploying with red tests rolls back and costs 10 seconds. All
+   green wins the level; score is conflicts, seconds left and a streak bonus.
+4. Some conflicts are traps: both sides add the same function (take both and
+   it breaks), or a deleted line that another conflict still needs.
+
+Power-ups, each limited per level: **rerere** reuses a resolution you
+recorded by winning an earlier level (no match, no use spent), **blame**
+shows who wrote each side ("written at 2am"), **run tests** refreshes the
+panel but costs 5 seconds.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `1` `2` `3` `4` | take ours, take theirs, take both, drop both (for the marked conflict) |
+| arrows | move between conflicts |
+| `Enter` | deploy (on a focused button, Enter presses that button) |
+| `r` / `b` / `t` | rerere / blame / run tests |
+| `Tab` | everything is reachable; focus is outlined; a skip link jumps to deploy |
+
+On the start screen `1`, `2` and `3` pick Normal, Friday 17:00 and Daily. The
+game respects reduced-motion settings, colour is never the only cue (tests
+say PASS or FAIL), and text meets 4.5:1 contrast (a test checks the palette).
+On a phone the four choices and DEPLOY are large tap targets.
 
 ## Modes
 
-Pick one on the start screen (keys 1 and 2) or open `index.html?mode=friday`.
-**Friday 17:00** is the hard mode: a shorter fuse (90 percent), one run-tests
-use per level, no blame, score x1.5. The title bar shows the mode and the best
-score is kept separately per mode in `localStorage`.
+**Friday 17:00** (`?mode=friday`) is the hard mode: 90 percent of the fuse,
+one run-tests use per level, no blame, score x1.5. The best score is kept
+separately per mode, per daily date and per seed.
 
 ## Balance
 
@@ -51,19 +71,20 @@ from the same model: a careful human clears normal mode with 11-22 percent
 spare (less as levels go on), and Friday 17:00 leaves only 1-13 percent. A
 failed deploy costs 10 seconds, so one slip there is usually fatal.
 
-## Run it
+## Scenarios (28)
 
-Open `index.html` in a browser. No build step, no dependencies, no network
-calls, no tracking. Tests for the logic: `node test.js`; everything including the scenario validator: `sh check.sh`.
+28 hand-written scenarios in three difficulty bands (8, 13 and 7), ten
+of them with a trap. Levels go from fewest conflicts to most.
 
 ## Adding a scenario
 
 Scenarios are plain data in `scenarios.js` (format at the top of the file):
 text segments, conflict hunks with a commit note and a blame line on each
 side, declarative tests (`pass: [[hunk, [allowed choices]]]`) and the
-`solution`. Nothing is ever evaluated. Then run `sh check.sh` (or
-`node tools/validate.js`). The validator fails with a clear line per problem
-when a scenario:
+`solution`. Nothing is ever evaluated. Copy a neighbour, then run `sh check.sh`
+(or `node tools/validate.js`). The fuse length follows from the scenario, so
+there is nothing to tune by hand. The validator fails with a clear line per
+problem when a scenario:
 
 - has zero or more than one winning combination over all 4^n choices,
 - has a commit note that repeats on both sides, a nameless test, or a hunk no
@@ -72,10 +93,7 @@ when a scenario:
   than eight traps,
 - is missing text (title, brief, commit notes, blame lines).
 
-## Status
-
-Work in progress: the terminal shell, 28 scenarios, the fuse, levels, power-ups and trap scenarios exist; the
-playable board is next.
+`node test.js` runs the logic tests; `sh check.sh` runs everything.
 
 ## License
 

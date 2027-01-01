@@ -135,6 +135,7 @@ body {
   .deploybar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 10px 12px; }
   .deploybar .deploy { min-height: 48px; padding: 8px; }
   .deploybar #deploy { grid-column: 1 / -1; min-height: 56px; font-size: 18px; }
+  .deploybar #runtests { grid-column: 1 / -1; }
   .deploybar .verdict { grid-column: 1 / -1; }
   .overlay { margin: 10px; }
   .overlay .deploy { display: block; width: 100%; min-height: 48px; margin: 8px 0; }

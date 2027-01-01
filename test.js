@@ -535,6 +535,19 @@ check("contrast: the palette meets 4.5:1 for every text and background pair", fu
   assert(L.contrastRatio(v["on-amber"], v.red) >= 4.5);
 });
 
+check("README: scenario count, band counts and screenshots match the repo", function () {
+  var fs = require("fs"), readme = fs.readFileSync(__dirname + "/README.md", "utf8");
+  assert(readme.indexOf("## Scenarios (" + scenarios.length + ")") !== -1, "scenario count in README");
+  var bands = [1, 2, 3].map(function (b) { return scenarios.filter(function (s) { return s.difficulty === b; }).length; });
+  assert(readme.indexOf("(" + bands.join(", ").replace(/, (\d+)$/, " and $1") + ")") !== -1, "band counts " + bands);
+  var traps = scenarios.filter(function (s) { return s.trap; }).length;
+  assert(/ten\s+of\s+them with a trap/.test(readme) && traps === 10, "trap count " + traps);
+  (readme.match(/media\/[a-z0-9-]+\.png/g) || []).forEach(function (f) {
+    var st = fs.statSync(__dirname + "/" + f);
+    assert(st.size < 200 * 1024, f + " is " + st.size + " bytes");
+  });
+});
+
 check("solver: the declared solution clears every scenario in both modes", function () {
   var S = require("./tools/solver.js");
   ["normal", "friday"].forEach(function (mode) {
