@@ -23,7 +23,7 @@
   }
 
   var ctx = null, muted = false;
-  try { muted = root.localStorage.getItem(KEY) === "1"; } catch (e) { muted = false; }
+  if (root.document) { try { muted = root.localStorage.getItem(KEY) === "1"; } catch (e) { muted = false; } }
 
   function play(event) {
     if (muted || !root.document) return;
