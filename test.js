@@ -313,5 +313,41 @@ check("blame names both authors and only marks revealed hunks", function () {
   assert.strictEqual(L.spendPowerup(p, "blame"), null);
 });
 
+var V = require("./tools/validate.js");
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+function problemsFor(mutate) {
+  var list = clone(scenarios);
+  mutate(list[0]);
+  return V.validate(list).join("\n");
+}
+
+check("validator: the real scenarios have no problems", function () {
+  assert.deepStrictEqual(V.validate(scenarios), []);
+});
+check("validator: catches zero winning combinations", function () {
+  assert(/no winning combination/.test(problemsFor(function (s) {
+    s.tests.push({ name: "impossible", pass: [[0, []]] });
+  })));
+});
+check("validator: catches more than one winning combination", function () {
+  assert(/winning combinations/.test(problemsFor(function (s) {
+    s.tests = [{ name: "anything goes", pass: [[0, ["ours", "theirs", "both", "none"]]] }];
+  })));
+});
+check("validator: catches a missing clue (same commit note, no test names)", function () {
+  assert(/no clue/.test(problemsFor(function (s) {
+    var h = L.hunksOf(s)[0]; h.theirs.msg = h.ours.msg;
+  })));
+  assert(/no name/.test(problemsFor(function (s) { s.tests[0].name = " "; })));
+});
+check("validator: catches missing text and a fake trap", function () {
+  assert(/no commit note/.test(problemsFor(function (s) { L.hunksOf(s)[0].ours.msg = ""; })));
+  assert(/missing title/.test(problemsFor(function (s) { s.title = ""; })));
+  assert(/is the solution/.test(problemsFor(function (s) { s.trap = { hunk: 0, choice: s.solution[0] }; })));
+});
+check("validator: too few trap scenarios fails the set", function () {
+  assert(/trap scenarios/.test(V.validate(scenarios, { minTraps: 99 }).join("\n")));
+});
+
 if (failures) { console.log(failures + " failed"); process.exit(1); }
 console.log("all passed");

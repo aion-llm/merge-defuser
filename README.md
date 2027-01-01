@@ -37,7 +37,23 @@ calmer afternoon.
 ## Run it
 
 Open `index.html` in a browser. No build step, no dependencies, no network
-calls, no tracking. Tests for the logic: `node test.js`.
+calls, no tracking. Tests for the logic: `node test.js`; everything including the scenario validator: `sh check.sh`.
+
+## Adding a scenario
+
+Scenarios are plain data in `scenarios.js` (format at the top of the file):
+text segments, conflict hunks with a commit note and a blame line on each
+side, declarative tests (`pass: [[hunk, [allowed choices]]]`) and the
+`solution`. Nothing is ever evaluated. Then run `sh check.sh` (or
+`node tools/validate.js`). The validator fails with a clear line per problem
+when a scenario:
+
+- has zero or more than one winning combination over all 4^n choices,
+- has a commit note that repeats on both sides, a nameless test, or a hunk no
+  test covers (no clue to read),
+- declares a `trap` whose tempting choice still passes, or the set has fewer
+  than eight traps,
+- is missing text (title, brief, commit notes, blame lines).
 
 ## Status
 
