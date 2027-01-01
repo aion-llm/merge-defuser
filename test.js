@@ -123,5 +123,83 @@ check("formatTime", function () {
   assert.strictEqual(L.formatTime(-3), "00:00");
 });
 
+check("timer ticks with an injected clock and expires", function () {
+  var t = L.newTimer(60, 1000);
+  assert.strictEqual(L.remaining(t, 1000), 60);
+  assert.strictEqual(L.remaining(t, 31000), 30);
+  assert.strictEqual(L.expired(t, 60999), false);
+  assert.strictEqual(L.expired(t, 61000), true);
+  assert.strictEqual(L.remaining(t, 999999), 0);
+});
+
+check("a wrong deploy costs time and does not change the old timer", function () {
+  var t = L.newTimer(60, 0);
+  var u = L.penalize(t, undefined);
+  assert.strictEqual(L.remaining(u, 20000), 60 - 20 - L.WRONG_DEPLOY_PENALTY);
+  assert.strictEqual(L.remaining(t, 20000), 40);
+  assert.strictEqual(L.expired(L.penalize(t, 70), 0), true);
+});
+
+check("tension stages and coarse announcements", function () {
+  var t = L.newTimer(100, 0);
+  assert.strictEqual(L.tension(t, 0).stage, "amber");
+  assert.strictEqual(L.tension(t, 70000).stage, "red");
+  assert.strictEqual(L.tension(t, 95000).stage, "critical");
+  assert.strictEqual(L.tension(t, 100000).stage, "out");
+  assert.strictEqual(L.tension(t, 25000).fraction, 0.75);
+  assert.strictEqual(L.announceKey(43.2), 50);
+  assert.strictEqual(L.announceKey(50), 50);
+  assert.strictEqual(L.announceKey(9.5), 10);
+  assert.strictEqual(L.announceKey(5), 5);
+  assert.strictEqual(L.announceKey(4.1), 5);
+  assert.strictEqual(L.announceKey(0.2), 1);
+  assert.strictEqual(L.announceKey(0), 0);
+  assert.strictEqual(L.announceText(0), "Time is up.");
+});
+
+check("levels run from fewest hunks to most, using all scenarios", function () {
+  var order = L.levelOrder(scenarios);
+  assert.strictEqual(order.length, scenarios.length);
+  for (var i = 1; i < order.length; i++) {
+    assert.ok(L.hunksOf(order[i - 1]).length <= L.hunksOf(order[i]).length);
+  }
+  order.forEach(function (s) {
+    assert.ok(L.fuseSeconds(L.hunksOf(s).length, 0) >= 30);
+  });
+  assert.ok(L.fuseSeconds(2, 7) >= 30);
+});
+
+check("score from hunks, time left and streak", function () {
+  assert.strictEqual(L.levelScore(2, 30.9, 0), 200 + 300);
+  assert.strictEqual(L.levelScore(2, 30, 2), 200 + 300 + 50);
+  assert.strictEqual(L.levelScore(1, 0, 99), 100 + 5 * 25);
+});
+
+check("clearing advances the level and streak; a dirty clear or a loss resets it", function () {
+  var r = L.newRun();
+  var a = L.clearLevel(r, 1, 20, true);
+  assert.strictEqual(a.run.level, 1);
+  assert.strictEqual(a.run.streak, 1);
+  assert.strictEqual(a.gained, 100 + 200);
+  var b = L.clearLevel(a.run, 1, 20, true);
+  assert.strictEqual(b.gained, 100 + 200 + 25);
+  assert.strictEqual(b.run.streak, 2);
+  var c = L.clearLevel(b.run, 1, 20, false);
+  assert.strictEqual(c.run.streak, 0);
+  assert.strictEqual(c.run.score, a.gained + b.gained + c.gained);
+  var lost = L.loseLevel(b.run);
+  assert.strictEqual(lost.streak, 0);
+  assert.strictEqual(lost.level, b.run.level);
+  assert.strictEqual(lost.score, b.run.score);
+  assert.strictEqual(L.runFinished(c.run, 4), false);
+  assert.strictEqual(L.runFinished(c.run, 3), true);
+});
+
+check("failing tests are listed by name", function () {
+  var s = scenarios[0];
+  assert.deepStrictEqual(L.failingTests(s, ["theirs"]), ["rounds 19.995 to 20.00"]);
+  assert.deepStrictEqual(L.failingTests(s, s.solution), []);
+});
+
 if (failures) { console.log(failures + " failed"); process.exit(1); }
 console.log("all passed");

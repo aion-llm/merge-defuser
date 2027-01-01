@@ -163,12 +163,106 @@
     return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
   }
 
+  // ---- The fuse. Pure: every function takes the time (ms) as an argument. ----
+  var WRONG_DEPLOY_PENALTY = 10; // seconds lost per failed deploy
+  var WARN_SECONDS = 10;         // the calm pulse starts here
+
+  // Seconds on the fuse for a scenario at a position in the run.
+  function fuseSeconds(hunkCount, levelIndex) {
+    return Math.max(30, 25 + 20 * hunkCount - 3 * levelIndex);
+  }
+
+  function newTimer(totalSeconds, nowMs) {
+    return { total: totalSeconds, startedAt: nowMs, penalty: 0 };
+  }
+
+  function remaining(timer, nowMs) {
+    var used = (nowMs - timer.startedAt) / 1000 + timer.penalty;
+    return Math.max(0, timer.total - used);
+  }
+
+  function expired(timer, nowMs) { return remaining(timer, nowMs) <= 0; }
+
+  // Returns a new timer that has lost `seconds`.
+  function penalize(timer, seconds) {
+    return { total: timer.total, startedAt: timer.startedAt,
+             penalty: timer.penalty + (seconds === undefined ? WRONG_DEPLOY_PENALTY : seconds) };
+  }
+
+  // How the fuse looks: fraction left (0..1) and a stage name.
+  function tension(timer, nowMs) {
+    var left = remaining(timer, nowMs);
+    var fraction = timer.total > 0 ? left / timer.total : 0;
+    var stage = left <= 0 ? "out" : left <= WARN_SECONDS ? "critical" :
+                fraction <= 0.4 ? "red" : "amber";
+    return { left: left, fraction: fraction, stage: stage };
+  }
+
+  // A number that changes only when the screen reader should hear the time:
+  // every 10 seconds, and every second in the last 5. Null when out of time.
+  function announceKey(left) {
+    var s = Math.ceil(left);
+    if (s <= 0) return 0;
+    return s <= 5 ? s : Math.ceil(s / 10) * 10;
+  }
+
+  function announceText(left) {
+    var k = announceKey(left);
+    if (k === 0) return "Time is up.";
+    return k + " seconds left on the fuse.";
+  }
+
+  // ---- Levels, score, streak ----
+  // All scenarios, fewest hunks first (ties keep their original order).
+  function levelOrder(all) {
+    return all.map(function (s, i) { return { s: s, i: i }; })
+      .sort(function (a, b) {
+        return hunksOf(a.s).length - hunksOf(b.s).length || a.i - b.i;
+      }).map(function (x) { return x.s; });
+  }
+
+  var HUNK_POINTS = 100, SECOND_POINTS = 10, STREAK_POINTS = 25, STREAK_CAP = 5;
+
+  // Score for a cleared level. `streak` counts clean levels before this one.
+  function levelScore(hunkCount, secondsLeft, streak) {
+    return hunkCount * HUNK_POINTS + Math.floor(secondsLeft) * SECOND_POINTS +
+      Math.min(streak, STREAK_CAP) * STREAK_POINTS;
+  }
+
+  function newRun() { return { level: 0, score: 0, streak: 0, cleared: 0 }; }
+
+  // Returns { run, gained }. `clean` is true when no deploy failed on this level.
+  function clearLevel(run, hunkCount, secondsLeft, clean) {
+    var gained = levelScore(hunkCount, secondsLeft, run.streak);
+    return {
+      gained: gained,
+      run: { level: run.level + 1, score: run.score + gained,
+             streak: clean ? run.streak + 1 : 0, cleared: run.cleared + 1 }
+    };
+  }
+
+  // Losing keeps the score but ends the streak; the same level is retried.
+  function loseLevel(run) {
+    return { level: run.level, score: run.score, streak: 0, cleared: run.cleared };
+  }
+
+  function runFinished(run, levelCount) { return run.level >= levelCount; }
+
+  function failingTests(scenario, choices) {
+    return evaluate(scenario, choices).filter(function (r) { return !r.ok; })
+      .map(function (r) { return r.name; });
+  }
+
   var api = {
     CHOICES: CHOICES, hunkLines: hunkLines, hunksOf: hunksOf, resolve: resolve,
     testPasses: testPasses, evaluate: evaluate, allPass: allPass,
     combinations: combinations, winningCombos: winningCombos,
     withMarkers: withMarkers, LABELS: LABELS, initialChoices: initialChoices,
-    applyChoice: applyChoice, choiceForKey: choiceForKey, moveFocus: moveFocus, rows: rows, panel: panel, deploy: deploy, formatTime: formatTime
+    applyChoice: applyChoice, choiceForKey: choiceForKey, moveFocus: moveFocus, rows: rows, panel: panel, deploy: deploy, formatTime: formatTime,
+    WRONG_DEPLOY_PENALTY: WRONG_DEPLOY_PENALTY, WARN_SECONDS: WARN_SECONDS, fuseSeconds: fuseSeconds,
+    newTimer: newTimer, remaining: remaining, expired: expired, penalize: penalize, tension: tension,
+    announceKey: announceKey, announceText: announceText, levelOrder: levelOrder, levelScore: levelScore,
+    newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, runFinished: runFinished, failingTests: failingTests
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MDLogic = api;
