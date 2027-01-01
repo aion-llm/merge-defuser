@@ -862,6 +862,30 @@
         { name: "the total is rounded to cents", pass: [[2, ["theirs", "both"]]] }
       ],
       solution: ["ours", "ours", "both"]
+    },
+    {
+      id: "retry-forever", title: "Retry Forever", difficulty: 2,
+      brief: "The API is flaky. One branch retries politely, the other retries until the heat death of the server.",
+      segments: [
+        T(["function fetchWithRetry(call) {"]),
+        H(S("fix: try at most three times", "someone who has paid an invoice",
+              ["  for (let i = 0; i < 3; i++) {"]),
+          S("fix: try until it works", "an optimist",
+              ["  while (true) {"])),
+        T(["    try { return call(); } catch (e) {"]),
+        H(S("fix: wait longer after each failure", "the same invoice payer",
+              ["      wait(2 ** i * 100);"]),
+          S("fix: wait a flat second", "the optimist, later",
+              ["      wait(1000);"])),
+        T(["    }", "  }", "}"])
+      ],
+      tests: [
+        { name: "gives up after three attempts", pass: [[0, ["ours"]]] },
+        { name: "the loop counter i exists where it is used", pass: [[0, ["ours"]]] },
+        { name: "waits between attempts", pass: [[1, ["ours", "theirs", "both"]]] },
+        { name: "each wait is longer than the last", pass: [[1, ["ours"]]] }
+      ],
+      solution: ["ours", "ours"]
     }
   ];
 
