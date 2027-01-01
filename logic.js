@@ -79,6 +79,64 @@
     return out;
   }
 
+  var LABELS = {
+    ours: "TAKE OURS", theirs: "TAKE THEIRS", both: "TAKE BOTH", none: "DROP BOTH"
+  };
+
+  // A fresh board: no hunk has been decided yet (null).
+  function initialChoices(scenario) {
+    return hunksOf(scenario).map(function () { return null; });
+  }
+
+  // Returns a new choices array with hunk `index` set. Ignores bad input.
+  function applyChoice(choices, index, choice) {
+    if (CHOICES.indexOf(choice) === -1 || index < 0 || index >= choices.length) {
+      return choices.slice();
+    }
+    var next = choices.slice();
+    next[index] = choice;
+    return next;
+  }
+
+  // Key 1-4 to a choice, or null.
+  function choiceForKey(key) {
+    var i = parseInt(key, 10);
+    return i >= 1 && i <= 4 ? CHOICES[i - 1] : null;
+  }
+
+  // Move focus between hunks, clamped at both ends.
+  function moveFocus(current, delta, count) {
+    return Math.min(count - 1, Math.max(0, current + delta));
+  }
+
+  // Display rows for the board. An undecided hunk shows its conflict markers
+  // and each side's commit note; a decided hunk shows the lines that were kept.
+  // Row: { kind: text|marker|ours|theirs|kept|empty, text, hunk }
+  function rows(scenario, choices) {
+    var out = [];
+    var h = 0;
+    scenario.segments.forEach(function (seg) {
+      if (seg.type === "text") {
+        seg.lines.forEach(function (t) { out.push({ kind: "text", text: t, hunk: -1 }); });
+        return;
+      }
+      var i = h++;
+      var c = choices[i];
+      if (c) {
+        var kept = hunkLines(seg, c);
+        if (!kept.length) out.push({ kind: "empty", text: "(nothing kept)", hunk: i });
+        kept.forEach(function (t) { out.push({ kind: "kept", text: t, hunk: i }); });
+        return;
+      }
+      out.push({ kind: "marker", text: "<<<<<<< ours", note: seg.ours.msg, hunk: i });
+      seg.ours.lines.forEach(function (t) { out.push({ kind: "ours", text: t, hunk: i }); });
+      out.push({ kind: "marker", text: "=======", hunk: i });
+      seg.theirs.lines.forEach(function (t) { out.push({ kind: "theirs", text: t, hunk: i }); });
+      out.push({ kind: "marker", text: ">>>>>>> theirs", note: seg.theirs.msg, hunk: i });
+    });
+    return out;
+  }
+
   function formatTime(seconds) {
     var s = Math.max(0, Math.ceil(seconds));
     var m = Math.floor(s / 60);
@@ -90,7 +148,8 @@
     CHOICES: CHOICES, hunkLines: hunkLines, hunksOf: hunksOf, resolve: resolve,
     testPasses: testPasses, evaluate: evaluate, allPass: allPass,
     combinations: combinations, winningCombos: winningCombos,
-    withMarkers: withMarkers, formatTime: formatTime
+    withMarkers: withMarkers, LABELS: LABELS, initialChoices: initialChoices,
+    applyChoice: applyChoice, choiceForKey: choiceForKey, moveFocus: moveFocus, rows: rows, formatTime: formatTime
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MDLogic = api;

@@ -52,6 +52,43 @@ check("withMarkers shows conflict markers", function () {
   assert(out.indexOf(">>>>>>> theirs") !== -1);
 });
 
+check("rows: undecided hunk shows markers and both commit notes", function () {
+  var s = scenarios[0];
+  var r = L.rows(s, L.initialChoices(s));
+  var markers = r.filter(function (x) { return x.kind === "marker"; });
+  assert.deepStrictEqual(markers.map(function (m) { return m.text; }),
+    ["<<<<<<< ours", "=======", ">>>>>>> theirs"]);
+  assert.strictEqual(markers[0].note, "fix: round half up");
+  assert.strictEqual(markers[2].note, "perf: skip rounding");
+});
+
+check("rows: a decided hunk shows only the kept lines", function () {
+  var s = scenarios[0];
+  var r = L.rows(s, ["theirs"]);
+  assert(!r.some(function (x) { return x.kind === "marker"; }));
+  assert.deepStrictEqual(r.filter(function (x) { return x.kind === "kept"; })
+    .map(function (x) { return x.text; }), ["  return sum;"]);
+  assert.strictEqual(L.rows(s, ["none"]).filter(function (x) { return x.kind === "empty"; }).length, 1);
+  assert.strictEqual(L.rows(s, ["both"]).filter(function (x) { return x.kind === "kept"; }).length, 2);
+});
+
+check("applyChoice is pure and ignores bad input", function () {
+  var c = [null, null];
+  var n = L.applyChoice(c, 1, "both");
+  assert.deepStrictEqual(c, [null, null]);
+  assert.deepStrictEqual(n, [null, "both"]);
+  assert.deepStrictEqual(L.applyChoice(n, 5, "ours"), n);
+  assert.deepStrictEqual(L.applyChoice(n, 0, "rm -rf"), n);
+});
+
+check("keys 1-4 map to the four choices; focus is clamped", function () {
+  assert.deepStrictEqual(["1", "2", "3", "4", "5", "x"].map(L.choiceForKey),
+    ["ours", "theirs", "both", "none", null, null]);
+  assert.strictEqual(L.moveFocus(0, -1, 3), 0);
+  assert.strictEqual(L.moveFocus(2, 1, 3), 2);
+  assert.strictEqual(L.moveFocus(1, 1, 3), 2);
+});
+
 check("formatTime", function () {
   assert.strictEqual(L.formatTime(40), "00:40");
   assert.strictEqual(L.formatTime(112.2), "01:53");
