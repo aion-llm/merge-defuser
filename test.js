@@ -541,7 +541,8 @@ check("README: scenario count, band counts and screenshots match the repo", func
   var bands = [1, 2, 3].map(function (b) { return scenarios.filter(function (s) { return s.difficulty === b; }).length; });
   assert(readme.indexOf("(" + bands.join(", ").replace(/, (\d+)$/, " and $1") + ")") !== -1, "band counts " + bands);
   var traps = scenarios.filter(function (s) { return s.trap; }).length;
-  assert(/ten\s+of\s+them with a trap/.test(readme) && traps === 10, "trap count " + traps);
+  var m = readme.match(/(\d+)\s+of\s+them with a trap/);
+  assert(m && +m[1] === traps, "trap count " + traps);
   (readme.match(/media\/[a-z0-9-]+\.png/g) || []).forEach(function (f) {
     var st = fs.statSync(__dirname + "/" + f);
     assert(st.size < 200 * 1024, f + " is " + st.size + " bytes");
