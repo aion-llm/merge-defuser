@@ -100,6 +100,10 @@ problem when a scenario:
 
 `node test.js` runs the logic tests; `sh check.sh` runs everything.
 
+## Screenshots
+
+`sh tools/screenshot.sh` regenerates `media/start.png` and `media/desktop.png` with headless Chrome (set `CHROME=/path/to/chrome` if it is not found). `media/phone-390.png` is a 390 px wide capture from the browser's device mode.
+
 ## License
 
 MIT, see `LICENSE`. More projects: https://github.com/aion-llm
