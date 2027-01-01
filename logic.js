@@ -248,6 +248,56 @@
 
   function runFinished(run, levelCount) { return run.level >= levelCount; }
 
+  // ---- The tests panel shows the LAST RUN only. Running costs fuse time. ----
+  var RUN_TESTS_COST = 5; // seconds
+
+  // Per-level power-up uses. Each is limited.
+  var POWERUP_LIMITS = { rerere: 1, blame: 2, tests: 3 };
+
+  function newPowerups() {
+    return { rerere: POWERUP_LIMITS.rerere, blame: POWERUP_LIMITS.blame, tests: POWERUP_LIMITS.tests };
+  }
+
+  function usesLeft(powerups, name) { return powerups[name] > 0 ? powerups[name] : 0; }
+
+  // Returns a new powerups object with one use spent, or null when none is left.
+  function spendPowerup(powerups, name) {
+    if (!(name in POWERUP_LIMITS) || !(powerups[name] > 0)) return null;
+    var next = {};
+    Object.keys(powerups).forEach(function (k) { next[k] = powerups[k]; });
+    next[name] = powerups[name] - 1;
+    return next;
+  }
+
+  // Runs the tests on the current choices and costs RUN_TESTS_COST seconds.
+  // Returns { run, timer }. The run remembers the choices it was made with.
+  function runTests(scenario, choices, timer) {
+    var p = panel(scenario, choices);
+    return {
+      run: { choices: choices.slice(), results: p.results, passed: p.passed, total: p.total },
+      timer: penalize(timer, RUN_TESTS_COST)
+    };
+  }
+
+  // What the tests panel shows. `lastRun` is null until the player runs tests.
+  // Rows: { name, state: unknown|pass|fail }. status: unrun | fresh | stale.
+  function testsView(scenario, lastRun, choices) {
+    if (!lastRun) {
+      return {
+        status: "unrun",
+        rows: scenario.tests.map(function (t) { return { name: t.name, state: "unknown" }; }),
+        summary: "Tests not run yet. Run them (t) for " + RUN_TESTS_COST + " seconds."
+      };
+    }
+    var stale = JSON.stringify(lastRun.choices) !== JSON.stringify(choices);
+    return {
+      status: stale ? "stale" : "fresh",
+      rows: lastRun.results.map(function (r) { return { name: r.name, state: r.ok ? "pass" : "fail" }; }),
+      summary: lastRun.passed + " of " + lastRun.total + " tests passing in the last run" +
+        (stale ? " (you changed things since; this may be out of date)" : "")
+    };
+  }
+
   function failingTests(scenario, choices) {
     return evaluate(scenario, choices).filter(function (r) { return !r.ok; })
       .map(function (r) { return r.name; });
@@ -262,7 +312,9 @@
     WRONG_DEPLOY_PENALTY: WRONG_DEPLOY_PENALTY, WARN_SECONDS: WARN_SECONDS, fuseSeconds: fuseSeconds,
     newTimer: newTimer, remaining: remaining, expired: expired, penalize: penalize, tension: tension,
     announceKey: announceKey, announceText: announceText, levelOrder: levelOrder, levelScore: levelScore,
-    newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, runFinished: runFinished, failingTests: failingTests
+    newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, runFinished: runFinished,
+    RUN_TESTS_COST: RUN_TESTS_COST, POWERUP_LIMITS: POWERUP_LIMITS, newPowerups: newPowerups, usesLeft: usesLeft,
+    spendPowerup: spendPowerup, runTests: runTests, testsView: testsView, failingTests: failingTests
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MDLogic = api;

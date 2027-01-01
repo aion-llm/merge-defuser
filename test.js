@@ -201,5 +201,42 @@ check("failing tests are listed by name", function () {
   assert.deepStrictEqual(L.failingTests(s, s.solution), []);
 });
 
+check("tests panel shows nothing until a run; running costs 5s on the injected clock", function () {
+  var s = scenarios[0];
+  var v0 = L.testsView(s, null, [null]);
+  assert.strictEqual(v0.status, "unrun");
+  assert(v0.rows.every(function (r) { return r.state === "unknown"; }));
+  assert(/not run yet/.test(v0.summary));
+  var t = L.newTimer(60, 0);
+  var res = L.runTests(s, ["theirs"], t);
+  assert.strictEqual(L.remaining(res.timer, 10000), 60 - 10 - L.RUN_TESTS_COST);
+  assert.strictEqual(L.remaining(t, 10000), 50);
+  assert.strictEqual(L.RUN_TESTS_COST, 5);
+  var v1 = L.testsView(s, res.run, ["theirs"]);
+  assert.strictEqual(v1.status, "fresh");
+  assert.deepStrictEqual(v1.rows.map(function (r) { return r.state; }), ["fail", "pass"]);
+  var v2 = L.testsView(s, res.run, ["ours"]);
+  assert.strictEqual(v2.status, "stale");
+  assert.deepStrictEqual(v2.rows.map(function (r) { return r.state; }), ["fail", "pass"]);
+});
+
+check("a wrong deploy still costs 10s while a test run costs 5s", function () {
+  assert.strictEqual(L.WRONG_DEPLOY_PENALTY, 10);
+  var t = L.runTests(scenarios[0], [null], L.newTimer(60, 0)).timer;
+  assert.strictEqual(L.remaining(L.penalize(t, L.WRONG_DEPLOY_PENALTY), 0), 45);
+});
+
+check("power-up uses are limited and spending is pure", function () {
+  var p = L.newPowerups();
+  assert.strictEqual(L.usesLeft(p, "tests"), L.POWERUP_LIMITS.tests);
+  var q = p, n = 0;
+  while ((q = L.spendPowerup(q, "tests")) !== null) { n++; p = q; }
+  assert.strictEqual(n, L.POWERUP_LIMITS.tests);
+  assert.strictEqual(L.usesLeft(p, "tests"), 0);
+  assert.strictEqual(L.usesLeft(L.newPowerups(), "tests"), L.POWERUP_LIMITS.tests);
+  assert.strictEqual(L.spendPowerup(L.newPowerups(), "nonsense"), null);
+  assert.strictEqual(L.usesLeft(p, "rerere"), L.POWERUP_LIMITS.rerere);
+});
+
 if (failures) { console.log(failures + " failed"); process.exit(1); }
 console.log("all passed");

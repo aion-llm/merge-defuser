@@ -81,7 +81,7 @@ body {
 .tests li.fail { color: var(--red); }
 .tests li .tag { display: inline-block; min-width: 6ch; font-weight: bold; }
 .summary { margin: 6px 0 0; color: var(--dim); }
-.deploybar { display: flex; align-items: center; gap: 16px; padding: 4px 16px 12px; }
+.deploybar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 4px 16px 12px; }
 .deploy {
   font: inherit; font-weight: bold; letter-spacing: 1px; color: #0b0d10;
   background: var(--amber); border: 2px solid var(--amber); border-radius: 4px;
@@ -113,3 +113,6 @@ body {
 .overlay ul.failed { list-style: none; margin: 0 0 8px; padding: 0; }
 .overlay li.fail { color: var(--red); }
 .overlay li .tag { font-weight: bold; }
+
+.tests li.unknown { color: var(--dim); }
+.tests li.stale { opacity: 0.6; font-style: italic; }

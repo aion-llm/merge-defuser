@@ -16,11 +16,14 @@
   var testsList = document.getElementById("tests");
   var summary = document.getElementById("summary");
   var verdict = document.getElementById("verdict");
+  var runBtn = document.getElementById("runtests");
   var deployBtn = document.getElementById("deploy");
   var brief = document.getElementById("brief");
   var hunkCount = 0;
   var choices = [];
   var focus = 0;
+  var powerups = L.newPowerups();
+  var lastRun = null;
   function now() { return Date.now(); }
 
   var ICONS = { ours: "\u2190", theirs: "\u2192", both: "+", none: "\u00d7" };
@@ -91,17 +94,37 @@
   }
 
   function renderTests() {
-    var p = L.panel(scenario, choices);
+    var v = L.testsView(scenario, lastRun, choices);
     testsList.textContent = "";
-    p.results.forEach(function (r) {
-      var li = el("li", r.ok ? "pass" : "fail");
-      li.appendChild(el("span", "tag", r.ok ? "\u2713 PASS" : "\u2717 FAIL"));
+    v.rows.forEach(function (r) {
+      var li = el("li", r.state === "unknown" ? "unknown" : r.state + (v.status === "stale" ? " stale" : ""));
+      li.appendChild(el("span", "tag", r.state === "pass" ? "\u2713 PASS" :
+        r.state === "fail" ? "\u2717 FAIL" : "? ????"));
       li.appendChild(document.createTextNode(" " + r.name));
       testsList.appendChild(li);
     });
-    summary.textContent = p.passed + " of " + p.total + " tests passing" +
-      (p.undecided ? ", " + p.undecided + " conflict" + (p.undecided === 1 ? "" : "s") + " unresolved" : "");
+    summary.textContent = v.summary;
+    renderPowerups();
   }
+
+  function renderPowerups() {
+    runBtn.textContent = "RUN TESTS (t) x" + L.usesLeft(powerups, "tests") + " -" + L.RUN_TESTS_COST + "s";
+    runBtn.disabled = phase !== "play" || !L.usesLeft(powerups, "tests");
+  }
+
+  function doRunTests() {
+    if (phase !== "play" || !L.usesLeft(powerups, "tests")) return;
+    powerups = L.spendPowerup(powerups, "tests");
+    var res = L.runTests(scenario, choices, timer);
+    lastRun = res.run;
+    timer = res.timer;
+    verdict.className = "verdict";
+    verdict.textContent = "Tests run: " + lastRun.passed + " of " + lastRun.total + " passing. -" +
+      L.RUN_TESTS_COST + "s on the fuse.";
+    renderTests();
+    tick();
+  }
+  runBtn.addEventListener("click", doRunTests);
 
   function doDeploy() {
     if (phase !== "play") return;
@@ -135,6 +158,7 @@
       if (e.target && e.target.tagName === "BUTTON") return;
       e.preventDefault(); doDeploy(); return;
     }
+    if (e.key === "t" || e.key === "T") { e.preventDefault(); doRunTests(); return; }
     var c = L.choiceForKey(e.key);
     if (c) { e.preventDefault(); choose(focus, c); return; }
     var d = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 :
@@ -168,6 +192,8 @@
     hunkCount = L.hunksOf(scenario).length;
     choices = L.initialChoices(scenario);
     focus = 0;
+    powerups = L.newPowerups();
+    lastRun = null;
     clean = true;
     phase = "play";
     lastKey = -1;
@@ -198,6 +224,7 @@
 
   function showWin(gained, left) {
     deployBtn.disabled = true;
+    renderPowerups();
     updateScore();
     var last = L.runFinished(run, order.length);
     show(last ? "ALL RELEASES SHIPPED" : "\u2713 DEPLOYED. Nobody will ever know.", "win");
@@ -214,6 +241,7 @@
     phase = "lost";
     deployBtn.disabled = true;
     run = L.loseLevel(run);
+    renderPowerups();
     updateScore();
     fuseText.textContent = "00:00";
     fuseFill.style.width = "0%";

@@ -13,6 +13,15 @@ calmer afternoon.
 
 ## How it plays
 
+- Pick a side for each conflict (keys 1-4, arrows to move). Nothing tells you
+  whether you are right: the tests panel shows only the **last run**, and at
+  the start it says "not run yet".
+- **Run tests** (`t`) refreshes the panel but costs 5 seconds, and you only
+  get a few runs per level. Reason from test names, commit notes and function
+  names first.
+- **Deploy** (Enter) with conflicts left is refused; deploying with red tests
+  rolls back and costs 10 seconds. All green wins the level.
+
 - Clues live in the data: commit messages, test names and function names
   tell you which side is right.
 - Some hunks are traps (two sides that add the same function, a deleted line
