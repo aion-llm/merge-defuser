@@ -810,6 +810,29 @@
         { name: "failed requests are retried", pass: [[1, ["theirs", "both"]]] }
       ],
       solution: ["theirs", "both"]
+    },
+    {
+      id: "two-timers", title: "Two Timers", difficulty: 2, trap: { hunk: 0, choice: "both" },
+      brief: "Both branches start the same background timer. Computers are obedient, and it shows.",
+      segments: [
+        T(["function boot() {"]),
+        H(S("feat: start the heartbeat", "the on-call",
+              ["  const beat = setInterval(ping, 5000);"]),
+          S("feat: start the heartbeat (slower)", "the on-call, rested",
+              ["  const beat = setInterval(ping, 15000);"])),
+        H(S("fix: stop the heartbeat on exit", "someone tidy",
+              ["  process.on(\"exit\", () => clearInterval(beat));"]),
+          S("fix: unref the heartbeat", "someone else tidy",
+              ["  beat.unref();"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "the heartbeat runs every 15 seconds, the ping is rate limited", pass: [[0, ["theirs"]]] },
+        { name: "there is exactly one heartbeat", pass: [[0, ["ours", "theirs"]]] },
+        { name: "the process can exit when the work is done", pass: [[1, ["ours", "theirs", "both"]]] },
+        { name: "exit cleans up the timer itself", pass: [[1, ["ours"]]] }
+      ],
+      solution: ["theirs", "ours"]
     }
   ];
 
