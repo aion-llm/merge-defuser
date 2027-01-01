@@ -73,3 +73,23 @@ body {
   .cursor { animation: blink 1s steps(2) infinite; }
 }
 @keyframes blink { to { visibility: hidden; } }
+
+.tests { padding: 0 16px 8px; border-top: 1px solid #262d36; }
+.tests h2 { font-size: 14px; color: var(--dim); font-weight: normal; margin: 10px 0 4px; }
+.tests ul { list-style: none; margin: 0; padding: 0; }
+.tests li.pass { color: var(--amber); }
+.tests li.fail { color: var(--red); }
+.tests li .tag { display: inline-block; min-width: 6ch; font-weight: bold; }
+.summary { margin: 6px 0 0; color: var(--dim); }
+.deploybar { display: flex; align-items: center; gap: 16px; padding: 4px 16px 12px; }
+.deploy {
+  font: inherit; font-weight: bold; letter-spacing: 1px; color: #0b0d10;
+  background: var(--amber); border: 2px solid var(--amber); border-radius: 4px;
+  padding: 6px 18px; cursor: pointer;
+}
+.deploy:hover { background: var(--red); border-color: var(--red); }
+.deploy:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.deploy .dim { color: #3a2a10; font-weight: normal; }
+.verdict { margin: 0; font-weight: bold; }
+.verdict.bad { color: var(--red); }
+.verdict.win { color: var(--amber); }

@@ -137,6 +137,25 @@
     return out;
   }
 
+  // The tests panel: one row per test plus counts.
+  function panel(scenario, choices) {
+    var results = evaluate(scenario, choices);
+    var passed = results.filter(function (r) { return r.ok; }).length;
+    return {
+      results: results, passed: passed, total: results.length,
+      undecided: choices.filter(function (c) { return !c; }).length
+    };
+  }
+
+  // Deploying with conflict markers left in the file is refused; a red test
+  // suite is a failed deploy; only an all-green board wins.
+  function deploy(scenario, choices) {
+    var p = panel(scenario, choices);
+    if (p.undecided) return { status: "conflicts", panel: p };
+    if (p.passed !== p.total) return { status: "red", panel: p };
+    return { status: "win", panel: p };
+  }
+
   function formatTime(seconds) {
     var s = Math.max(0, Math.ceil(seconds));
     var m = Math.floor(s / 60);
@@ -149,7 +168,7 @@
     testPasses: testPasses, evaluate: evaluate, allPass: allPass,
     combinations: combinations, winningCombos: winningCombos,
     withMarkers: withMarkers, LABELS: LABELS, initialChoices: initialChoices,
-    applyChoice: applyChoice, choiceForKey: choiceForKey, moveFocus: moveFocus, rows: rows, formatTime: formatTime
+    applyChoice: applyChoice, choiceForKey: choiceForKey, moveFocus: moveFocus, rows: rows, panel: panel, deploy: deploy, formatTime: formatTime
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MDLogic = api;

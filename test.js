@@ -89,6 +89,34 @@ check("keys 1-4 map to the four choices; focus is clamped", function () {
   assert.strictEqual(L.moveFocus(1, 1, 3), 2);
 });
 
+check("panel reports pass/fail per test name for a set of choices", function () {
+  var s = scenarios[0];
+  var p = L.panel(s, ["theirs"]);
+  assert.deepStrictEqual(p.results, [
+    { name: "rounds 19.995 to 20.00", ok: false },
+    { name: "returns a number", ok: true }
+  ]);
+  assert.strictEqual(p.passed, 1);
+  assert.strictEqual(p.total, 2);
+  assert.strictEqual(L.panel(s, [null]).passed, 0);
+  assert.strictEqual(L.panel(s, [null]).undecided, 1);
+});
+
+check("deploy: conflicts, red, and win", function () {
+  scenarios.forEach(function (s) {
+    assert.strictEqual(L.deploy(s, L.initialChoices(s)).status, "conflicts");
+    assert.strictEqual(L.deploy(s, s.solution).status, "win");
+  });
+  assert.strictEqual(L.deploy(scenarios[0], ["theirs"]).status, "red");
+  // Every wrong combination of every scenario is refused.
+  scenarios.forEach(function (s) {
+    L.combinations(L.hunksOf(s).length).forEach(function (c) {
+      var win = JSON.stringify(c) === JSON.stringify(s.solution);
+      assert.strictEqual(L.deploy(s, c).status === "win", win, s.id + " " + c);
+    });
+  });
+});
+
 check("formatTime", function () {
   assert.strictEqual(L.formatTime(40), "00:40");
   assert.strictEqual(L.formatTime(112.2), "01:53");
