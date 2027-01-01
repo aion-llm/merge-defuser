@@ -560,6 +560,28 @@ check("solver: the declared solution clears every scenario in both modes", funct
   });
 });
 
+check("sound: known events have tones, unknown ones none, the fuse ticks once per last-ten second", function () {
+  var S = require("./sound.js");
+  ["choose", "refused", "failed", "win", "lose", "tick"].forEach(function (e) {
+    var t = S.tones(e);
+    assert(t.length >= 1, e);
+    t.forEach(function (x) { assert(x[0] >= 100 && x[0] <= 2000 && x[1] > 0 && x[1] < 1 && x[2] >= 0, e); });
+  });
+  assert.deepStrictEqual(S.tones("nope"), []);
+  S.tones("win")[0][0] = 1; assert.notStrictEqual(S.tones("win")[0][0], 1, "tones() hands out copies");
+  assert.strictEqual(S.shouldTick(30, null), null);
+  assert.strictEqual(S.shouldTick(10, null), 10);
+  assert.strictEqual(S.shouldTick(9.2, 10), null, "same second, no second tick");
+  assert.strictEqual(S.shouldTick(8.9, 10), 9);
+  assert.strictEqual(S.shouldTick(0, 1), null);
+});
+check("sound: the script and the mute button are in the page, and M is documented", function () {
+  var fs = require("fs"), html = fs.readFileSync(__dirname + "/index.html", "utf8"), readme = fs.readFileSync(__dirname + "/README.md", "utf8");
+  assert(/<script src="sound.js"><\/script>/.test(html));
+  assert(/id="mute"[^>]*aria-pressed/.test(html));
+  assert(/\| `m` \|/.test(readme), "README controls table lists m");
+});
+
 Promise.all(pending).then(function () {
   if (failures) { console.log(failures + " failed"); process.exit(1); }
   console.log("all passed");

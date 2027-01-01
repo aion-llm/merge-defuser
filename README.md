@@ -50,12 +50,15 @@ panel but costs 5 seconds.
 | arrows | move between conflicts |
 | `Enter` | deploy (on a focused button, Enter presses that button) |
 | `r` / `b` / `t` | rerere / blame / run tests |
+| `m` | sound on / off (also a button in the title bar) |
 | `Tab` | everything is reachable; focus is outlined; a skip link jumps to deploy |
 
 On the start screen `1`, `2` and `3` pick Normal, Friday 17:00 and Daily. The
 game respects reduced-motion settings, colour is never the only cue (tests
 say PASS or FAIL), and text meets 4.5:1 contrast (a test checks the palette).
 On a phone the four choices and DEPLOY are large tap targets.
+
+Sound is a few short synthesized beeps (no audio files): a tick for each of the last ten seconds of the fuse, a chime for a win, a buzz for a failed deploy. It is on by default and the mute choice is kept in localStorage.
 
 ## Modes
 

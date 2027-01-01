@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var L = window.MDLogic;
+  var SND = window.MDSound;
   var order = L.levelOrder(window.MDScenarios);
   var variant = "", label = "";
   var mode = L.modeFromSearch(window.location.search);
@@ -44,8 +45,19 @@
     return e;
   }
 
+  var muteBtn = document.getElementById("mute");
+  function renderMute() {
+    var m = SND.isMuted();
+    muteBtn.textContent = "sound: " + (m ? "off" : "on");
+    muteBtn.setAttribute("aria-pressed", m ? "true" : "false");
+  }
+  muteBtn.addEventListener("click", function () { SND.toggle(); renderMute(); muteBtn.blur(); });
+  renderMute();
+  var lastTickSecond = null;
+
   function choose(index, choice) {
     if (phase !== "play") return;
+    SND.play("choose");
     var hadFocus = document.activeElement && document.activeElement.classList.contains("choice");
     choices = L.applyChoice(choices, index, choice);
     focus = index;
@@ -181,13 +193,16 @@
       if (store) L.saveBest(store, mode, run.score, variant);
       memory = L.remember(memory, scenario, choices);
       phase = "won";
+      SND.play("win");
       showWin(res.gained, left);
     } else if (d.status === "conflicts") {
+      SND.play("refused");
       verdict.className = "verdict bad";
       verdict.textContent = "\u2717 REFUSED. " + d.panel.undecided + " conflict marker" +
         (d.panel.undecided === 1 ? "" : "s") + " still in the file.";
     } else {
       clean = false;
+      SND.play("failed");
       run = L.recordHotfix(run);
       timer = L.penalize(timer, L.WRONG_DEPLOY_PENALTY);
       verdict.className = "verdict bad";
@@ -206,6 +221,7 @@
       if (e.target && e.target.tagName === "BUTTON") return;
       e.preventDefault(); doDeploy(); return;
     }
+    if (e.key === "m" || e.key === "M") { e.preventDefault(); SND.toggle(); renderMute(); return; }
     if (e.key === "r" || e.key === "R") { e.preventDefault(); doRerere(); return; }
     if (e.key === "b" || e.key === "B") { e.preventDefault(); doBlame(); return; }
     if (e.key === "t" || e.key === "T") { e.preventDefault(); doRunTests(); return; }
@@ -226,6 +242,8 @@
     fuseBar.className = "fusebar " + t.stage + (reduced ? "" : " motion");
     var key = L.announceKey(t.left);
     if (key !== lastKey) { lastKey = key; clock.textContent = L.announceText(t.left); }
+    var ts = SND.shouldTick(t.left, lastTickSecond);
+    if (ts !== null) { lastTickSecond = ts; SND.play("tick"); }
     if (t.stage === "out") lose();
   }
 
@@ -249,6 +267,7 @@
     clean = true;
     phase = "play";
     lastKey = -1;
+    lastTickSecond = null;
     timer = L.newTimer(L.fuseSeconds(scenario, run.level, mode), now());
     overlay.hidden = true;
     overlay.textContent = "";
@@ -312,6 +331,7 @@
 
   function lose() {
     phase = "lost";
+    SND.play("lose");
     deployBtn.disabled = true;
     run = L.loseLevel(run);
     renderPowerups();
