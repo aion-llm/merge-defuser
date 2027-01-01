@@ -961,6 +961,29 @@
         { name: "a fresh cached page is served without a reload", pass: [[1, ["ours", "theirs"]]] }
       ],
       solution: ["ours", "ours"]
+    },
+    {
+      id: "port-zero", title: "Port Zero", difficulty: 2, trap: { hunk: 0, choice: "ours" },
+      brief: "Both branches default the port. One of them quietly eats the zero.",
+      segments: [
+        T(["function connect(opts) {"]),
+        H(S("feat: default the port to 8080", "written in one line",
+              ["  const port = opts.port || 8080;"]),
+          S("feat: default the port to 8080 when none is given", "someone who tried port 0",
+              ["  const port = opts.port ?? 8080;"])),
+        H(S("security: connect over TLS", "the security review",
+              ["  return dial(opts.host, port, { tls: true });"]),
+          S("perf: skip TLS on the internal network", "someone who trusts the network",
+              ["  return dial(opts.host, port, { tls: false });"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "a missing port falls back to 8080", pass: [[0, ["ours", "theirs"]]] },
+        { name: "port 0 is kept, so the system can pick a free port", pass: [[0, ["theirs"]]] },
+        { name: "traffic is encrypted", pass: [[1, ["ours"]]] },
+        { name: "a connection is returned", pass: [[1, ["ours", "theirs"]]] }
+      ],
+      solution: ["theirs", "ours"]
     }
   ];
 
