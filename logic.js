@@ -245,11 +245,26 @@
   }
 
   // A number that changes only when the screen reader should hear the time:
-  // every 10 seconds, and every second in the last 5. Null when out of time.
+  // every 30 seconds, then at 10 and at 5. 0 when out of time. Quiet on purpose.
   function announceKey(left) {
     var s = Math.ceil(left);
     if (s <= 0) return 0;
-    return s <= 5 ? s : Math.ceil(s / 10) * 10;
+    if (s <= 5) return 5;
+    if (s <= 10) return 10;
+    return Math.ceil(s / 30) * 30;
+  }
+
+  // ---- Colour contrast (WCAG 2.x relative luminance), for the palette test ----
+  function luminance(hex) {
+    var n = parseInt(hex.replace("#", ""), 16);
+    return [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (c) {
+      c /= 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }).reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  }
+  function contrastRatio(a, b) {
+    var x = luminance(a), y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   }
 
   function announceText(left) {
@@ -489,7 +504,7 @@
     applyChoice: applyChoice, choiceForKey: choiceForKey, moveFocus: moveFocus, rows: rows, panel: panel, deploy: deploy, formatTime: formatTime,
     WRONG_DEPLOY_PENALTY: WRONG_DEPLOY_PENALTY, WARN_SECONDS: WARN_SECONDS, fuseSeconds: fuseSeconds,
     newTimer: newTimer, remaining: remaining, expired: expired, penalize: penalize, tension: tension,
-    announceKey: announceKey, announceText: announceText, levelOrder: levelOrder, levelScore: levelScore,
+    announceKey: announceKey, contrastRatio: contrastRatio, announceText: announceText, levelOrder: levelOrder, levelScore: levelScore,
     newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, recordHotfix: recordHotfix,
     utcDateString: utcDateString, hashString: hashString, seedForDate: seedForDate, rng: rng, DAILY_COUNT: DAILY_COUNT,
     pickScenarios: pickScenarios, dailyScenarios: dailyScenarios, seedFromSearch: seedFromSearch,

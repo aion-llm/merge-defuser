@@ -191,12 +191,14 @@ check("tension stages and coarse announcements", function () {
   assert.strictEqual(L.tension(t, 95000).stage, "critical");
   assert.strictEqual(L.tension(t, 100000).stage, "out");
   assert.strictEqual(L.tension(t, 25000).fraction, 0.75);
-  assert.strictEqual(L.announceKey(43.2), 50);
-  assert.strictEqual(L.announceKey(50), 50);
+  assert.strictEqual(L.announceKey(43.2), 60);
+  assert.strictEqual(L.announceKey(60), 60);
+  assert.strictEqual(L.announceKey(30.5), 60);
+  assert.strictEqual(L.announceKey(11), 30);
   assert.strictEqual(L.announceKey(9.5), 10);
   assert.strictEqual(L.announceKey(5), 5);
   assert.strictEqual(L.announceKey(4.1), 5);
-  assert.strictEqual(L.announceKey(0.2), 1);
+  assert.strictEqual(L.announceKey(0.2), 5);
   assert.strictEqual(L.announceKey(0), 0);
   assert.strictEqual(L.announceText(0), "Time is up.");
 });
@@ -498,6 +500,26 @@ check("validator: catches missing text and a fake trap", function () {
 });
 check("validator: too few trap scenarios fails the set", function () {
   assert(/trap scenarios/.test(V.validate(scenarios, { minTraps: 99 }).join("\n")));
+});
+
+check("contrast: the palette meets 4.5:1 for every text and background pair", function () {
+  assert(Math.abs(L.contrastRatio("#000000", "#ffffff") - 21) < 0.01);
+  var css = require("fs").readFileSync(__dirname + "/style.css", "utf8");
+  var v = {};
+  css.replace(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g, function (m, k, c) { v[k] = c; });
+  ["bg", "panel", "text", "dim", "amber", "red", "sunk", "raised", "deep", "on-amber"].forEach(function (k) {
+    assert(v[k], "style.css lacks --" + k);
+  });
+  var surfaces = ["bg", "panel", "deep", "raised", "sunk"];
+  ["text", "dim", "amber", "red"].forEach(function (f) {
+    surfaces.forEach(function (b) {
+      var r = L.contrastRatio(v[f], v[b]);
+      assert(r >= 4.5, f + " on " + b + " is " + r.toFixed(2));
+    });
+  });
+  // Buttons: dark text on amber, and on red when hovered.
+  assert(L.contrastRatio(v["on-amber"], v.amber) >= 4.5);
+  assert(L.contrastRatio(v["on-amber"], v.red) >= 4.5);
 });
 
 Promise.all(pending).then(function () {

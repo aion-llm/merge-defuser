@@ -7,17 +7,18 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#deploy">Skip to deploy</a>
 <main class="term" aria-label="merge-defuser terminal">
   <header class="bar">
     <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="title" id="title">merge-defuser</span>
-    <span class="fuse" id="fuse" aria-hidden="true">--:--</span>
+    <span class="fuse" id="fuse" role="timer" aria-live="off" aria-label="fuse">--:--</span>
   </header>
   <div class="fusebar amber" id="fusebar" aria-hidden="true"><div class="fusefill" id="fusefill"></div></div>
   <p class="scorebar dim" id="score"></p>
-  <p class="sr-only" id="clock" role="status" aria-live="polite"></p>
+  <p class="sr-only" id="clock" aria-live="polite"></p>
   <p class="brief" id="brief"></p>
-  <section class="overlay" id="overlay" hidden aria-live="assertive"></section>
+  <section class="overlay" id="overlay" hidden role="status" aria-live="polite"></section>
   <section class="screen" id="board" aria-label="conflicted file"></section>
   <section class="tests" aria-labelledby="tests-h">
     <h2 id="tests-h">$ npm test</h2>
@@ -29,7 +30,7 @@
     <button type="button" id="blame" class="deploy">BLAME (b)</button>
     <button type="button" id="runtests" class="deploy">RUN TESTS (t)</button>
     <button type="button" id="deploy" class="deploy">DEPLOY <span class="dim">(Enter)</span></button>
-    <p id="verdict" class="verdict" role="status" aria-live="assertive"></p>
+    <p id="verdict" class="verdict" role="status" aria-live="polite"></p>
   </div>
   <p class="help dim">Friday 17:00 mode: 60% of the fuse, one test run, no blame, score x1.5. Daily: five scenarios from the UTC date, or ?seed=N. Keys: 1-4 choose for the marked conflict, arrows move between conflicts, r rerere (reuse a past resolution), b blame (who wrote this), t run tests (costs 5 seconds).</p>
 </main>
