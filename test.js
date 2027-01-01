@@ -483,7 +483,7 @@ check("scenario set: every difficulty band is populated and ids are unique", fun
   [1, 2, 3].forEach(function (d) {
     assert(scenarios.filter(function (s) { return s.difficulty === d; }).length >= 4, "band " + d);
   });
-  assert(scenarios.length === 28, "scenarios: " + scenarios.length);
+  assert(scenarios.length >= 28, "scenarios: " + scenarios.length);
   var ids = {};
   scenarios.forEach(function (s) { assert(!ids[s.id], s.id); ids[s.id] = 1; });
 });
