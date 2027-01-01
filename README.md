@@ -76,9 +76,9 @@ from the same model: a careful human clears normal mode with 11-22 percent
 spare (less as levels go on), and Friday 17:00 leaves only 1-13 percent. A
 failed deploy costs 10 seconds, so one slip there is usually fatal.
 
-## Scenarios (39)
+## Scenarios (40)
 
-39 hand-written scenarios in three difficulty bands (11, 18 and 10), 13
+40 hand-written scenarios in three difficulty bands (11, 19 and 10), 14
 of them with a trap. Levels go from fewest conflicts to most.
 
 ## Adding a scenario

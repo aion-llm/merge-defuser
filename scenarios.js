@@ -1013,6 +1013,28 @@
         { name: "the config is returned", pass: [[2, ["ours"]]] }
       ],
       solution: ["ours", "both", "ours"]
+    },
+    {
+      id: "wide-net", title: "Wide Net", difficulty: 2, trap: { hunk: 1, choice: "theirs" },
+      brief: "The search got a filter. The cleanup got a shortcut. Read the shortcut twice.",
+      segments: [
+        T(["function purge(items) {"]),
+        H(S("feat: only look at items marked expired", "the person who owns the data",
+              ["  const doomed = items.filter((i) => i.expired);"]),
+          S("feat: look at every item", "someone who likes clean slates",
+              ["  const doomed = items;"])),
+        H(S("fix: delete them one at a time, so one failure stops the rest", "someone who was paged",
+              ["  doomed.forEach((i) => remove(i.id));"]),
+          S("perf: delete them all in one call", "someone who read the graph",
+              ["  removeAll(items);"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "only expired items are deleted", pass: [[0, ["ours"]]] },
+        { name: "doomed is declared before it is used", pass: [[0, ["ours", "theirs"]]] },
+        { name: "the deletion uses the filtered list", pass: [[1, ["ours"]]] }
+      ],
+      solution: ["ours", "ours"]
     }
   ];
 
