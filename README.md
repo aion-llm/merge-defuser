@@ -2,6 +2,8 @@
 
 > Two branches. One conflict. The fuse is already burning.
 
+**[Play it in your browser](https://aion-llm.github.io/merge-defuser/)**. A satire game: no install, no tracking.
+
 A small logic puzzle about release-day panic. A merge conflict is on screen,
 the deploy fuse is burning, and the tests are red. For each conflict you
 choose: take ours, take theirs, take both, or drop both. Make every test pass
