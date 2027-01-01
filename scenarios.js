@@ -938,6 +938,29 @@
         { name: "each sign-up is logged", pass: [[2, ["ours", "both"]]] }
       ],
       solution: ["both", "ours", "ours"]
+    },
+    {
+      id: "cache-key", title: "Cache Key", difficulty: 1,
+      brief: "The page cache is fast. Some users are seeing someone else's dashboard.",
+      segments: [
+        T(["function pageFor(user, page) {"]),
+        H(S("fix: key the cache by user as well", "someone who read the bug report",
+              ["  const key = user.id + \":\" + page;"]),
+          S("perf: one cache entry per page", "someone who read the graph",
+              ["  const key = page;"])),
+        T(["  const hit = cache.get(key);"]),
+        H(S("fix: reload entries older than a minute", "the person on call",
+              ["  if (hit && hit.age < 60) return hit.value;"]),
+          S("perf: never reload a cached page", "an optimist",
+              ["  if (hit) return hit.value;"])),
+        T(["  return load(user, page);", "}"])
+      ],
+      tests: [
+        { name: "users never see each other's pages", pass: [[0, ["ours"]]] },
+        { name: "stale entries are reloaded", pass: [[1, ["ours"]]] },
+        { name: "a fresh cached page is served without a reload", pass: [[1, ["ours", "theirs"]]] }
+      ],
+      solution: ["ours", "ours"]
     }
   ];
 
