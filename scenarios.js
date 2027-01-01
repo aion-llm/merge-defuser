@@ -984,6 +984,35 @@
         { name: "a connection is returned", pass: [[1, ["ours", "theirs"]]] }
       ],
       solution: ["theirs", "ours"]
+    },
+    {
+      id: "env-vars", title: "Environment Variables", difficulty: 3,
+      brief: "Three small fixes to one config function, and two of them only work in the right order.",
+      segments: [
+        T(["function loadConfig() {"]),
+        H(S("feat: read the database url from the environment", "the person who deploys",
+              ["  const db = process.env.DB_URL;"]),
+          S("chore: hardcode the database url for now", "someone in a hurry",
+              ["  const db = \"postgres://localhost/app\";"])),
+        H(S("fix: fail loudly when the url is missing", "the person who was paged",
+              ["  if (!db) throw new Error(\"DB_URL is not set\");"]),
+          S("fix: strip stray whitespace from the url", "the person who copy-pasted it",
+              ["  const url = db.trim();"])),
+        H(S("feat: return the url and a pool of ten", "the backend team",
+              ["  return { db: url, pool: 10 };"]),
+          S("chore: print the url so we can see it", "someone debugging",
+              ["  console.log(url);"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "production reads its own database", pass: [[0, ["ours"]]] },
+        { name: "a missing url is reported, not ignored", pass: [[1, ["ours", "both"]]] },
+        { name: "the url is trimmed before it is used", pass: [[1, ["theirs", "both"]]] },
+        { name: "the missing check comes before the trim", pass: [[1, ["both"]]] },
+        { name: "the url holds a password and is never printed", pass: [[2, ["ours", "none"]]] },
+        { name: "the config is returned", pass: [[2, ["ours"]]] }
+      ],
+      solution: ["ours", "both", "ours"]
     }
   ];
 
