@@ -886,6 +886,28 @@
         { name: "each wait is longer than the last", pass: [[1, ["ours"]]] }
       ],
       solution: ["ours", "ours"]
+    },
+    {
+      id: "null-rows", title: "Null Rows", difficulty: 2, trap: { hunk: 0, choice: "ours" },
+      brief: "The short version looks right. It is right, until the first null arrives.",
+      segments: [
+        T(["function render(items) {"]),
+        H(S("feat: turn each item into a row", "written in one line",
+              ["  const rows = items.map(toRow);"]),
+          S("feat: turn each item into a row, skipping nulls", "written after an incident",
+              ["  const rows = items.filter(Boolean).map(toRow);"])),
+        H(S("security: escape every row", "the security review",
+              ["  return rows.map(escapeHtml);"]),
+          S("perf: skip escaping, the data is internal", "someone who trusts the data",
+              ["  return rows;"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "null items are skipped instead of crashing", pass: [[0, ["theirs"]]] },
+        { name: "rows is declared exactly once", pass: [[0, ["ours", "theirs"]]] },
+        { name: "every row is HTML-escaped", pass: [[1, ["ours"]]] }
+      ],
+      solution: ["theirs", "ours"]
     }
   ];
 
