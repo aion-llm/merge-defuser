@@ -763,6 +763,30 @@
         { name: "no TODO ships in this function", pass: [[0, ["ours"]]] }
       ],
       solution: ["ours"]
+    },
+    {
+      id: "empty-cart", title: "Empty Cart Blues", difficulty: 1,
+      brief: "Nobody agrees what to do with an empty cart, or what to write in the log.",
+      segments: [
+        T(["function checkout(cart) {"]),
+        H(S("fix: refuse an empty cart", "the person who reads errors",
+              ["  if (cart.items.length === 0) throw new Error(\"empty cart\");"]),
+          S("fix: quietly return zero", "someone avoiding a meeting",
+              ["  if (cart.items.length === 0) return 0;"])),
+        T(["  const total = sum(cart.items);"]),
+        H(S("chore: log the total", "the intern",
+              ["  console.log(\"total\", total);"]),
+          S("chore: log the total and the card", "the intern, with ideas",
+              ["  console.log(\"total\", total, cart.card);"])),
+        T(["  return total;", "}"])
+      ],
+      tests: [
+        { name: "an empty cart is refused with an error", pass: [[0, ["ours"]]] },
+        { name: "an empty cart never reaches the total", pass: [[0, ["ours", "theirs"]]] },
+        { name: "no card numbers in the logs", pass: [[1, ["ours", "none"]]] },
+        { name: "the total is logged", pass: [[1, ["ours", "both"]]] }
+      ],
+      solution: ["ours", "ours"]
     }
   ];
 
