@@ -787,6 +787,29 @@
         { name: "the total is logged", pass: [[1, ["ours", "both"]]] }
       ],
       solution: ["ours", "ours"]
+    },
+    {
+      id: "two-defaults", title: "Two Defaults", difficulty: 2,
+      brief: "The docs say one thing. Two branches say two more. The config takes one port.",
+      segments: [
+        T(["const config = {"]),
+        H(S("feat: default port 8080", "written at 2am",
+              ["  port: 8080,"]),
+          S("feat: default port 3000, as the docs say", "the person who reads docs",
+              ["  port: 3000,"])),
+        H(S("feat: add a timeout", "the on-call",
+              ["  timeout: 30,"]),
+          S("feat: add retries", "the other on-call",
+              ["  retries: 3,"])),
+        T(["};"])
+      ],
+      tests: [
+        { name: "the port matches the docs", pass: [[0, ["theirs"]]] },
+        { name: "the port is set exactly once", pass: [[0, ["ours", "theirs"]]] },
+        { name: "requests have a timeout", pass: [[1, ["ours", "both"]]] },
+        { name: "failed requests are retried", pass: [[1, ["theirs", "both"]]] }
+      ],
+      solution: ["theirs", "both"]
     }
   ];
 
