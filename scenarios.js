@@ -833,6 +833,35 @@
         { name: "exit cleans up the timer itself", pass: [[1, ["ours"]]] }
       ],
       solution: ["theirs", "ours"]
+    },
+    {
+      id: "flag-fog", title: "Flag Fog", difficulty: 3,
+      brief: "One branch removed the feature flag. The other is still hiding behind it.",
+      segments: [
+        T(["function price(user) {"]),
+        H(S("feat: keep the pricing flag until launch", "the release manager",
+              ["  if (!flags.newPricing) return oldPrice(user);"]),
+          S("chore: remove the flag, it is permanent now", "someone optimistic",
+              ["  // flag removed"])),
+        T(["  const base = basePrice(user.plan);"]),
+        H(S("feat: discount for annual plans", "marketing",
+              ["  const discount = user.annual ? 0.2 : 0;"]),
+          S("feat: discount for everyone", "marketing, after a meeting",
+              ["  const discount = 0.2;"])),
+        H(S("fix: compute the total", "the person who knows the formula",
+              ["  let total = base * (1 - discount);"]),
+          S("fix: round the total to cents", "finance",
+              ["  total = Math.round(total * 100) / 100;"])),
+        T(["  return total;", "}"])
+      ],
+      tests: [
+        { name: "customers keep the old price until the flag flips", pass: [[0, ["ours"]]] },
+        { name: "the flag check is not deleted by a comment", pass: [[0, ["ours", "both"]]] },
+        { name: "only annual plans get the discount", pass: [[1, ["ours"]]] },
+        { name: "total is defined before it is returned", pass: [[2, ["ours", "both"]]] },
+        { name: "the total is rounded to cents", pass: [[2, ["theirs", "both"]]] }
+      ],
+      solution: ["ours", "ours", "both"]
     }
   ];
 
