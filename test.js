@@ -313,6 +313,56 @@ check("blame names both authors and only marks revealed hunks", function () {
   assert.strictEqual(L.spendPowerup(p, "blame"), null);
 });
 
+check("friday mode: fuse about 60 percent of normal, never below its floor", function () {
+  [1, 2, 4].forEach(function (h) {
+    var n = L.fuseSeconds(h, 0, "normal"), f = L.fuseSeconds(h, 0, "friday");
+    assert(Math.abs(f / n - 0.6) < 0.05, h + " hunks: " + f + " vs " + n);
+  });
+  assert.strictEqual(L.fuseSeconds(2, 3), L.fuseSeconds(2, 3, "normal"));
+  assert(L.fuseSeconds(1, 40, "friday") >= 18);
+});
+check("friday mode: one test run, no blame, rerere kept", function () {
+  var p = L.newPowerups("friday");
+  assert.strictEqual(L.usesLeft(p, "tests"), 1);
+  assert.strictEqual(L.usesLeft(p, "blame"), 0);
+  assert.strictEqual(L.spendPowerup(p, "blame"), null);
+  assert.strictEqual(L.usesLeft(p, "rerere"), 1);
+  assert.strictEqual(L.spendPowerup(L.spendPowerup(p, "tests"), "tests"), null);
+  assert.strictEqual(L.usesLeft(L.newPowerups(), "blame"), 2);
+  assert.strictEqual(L.usesLeft(L.newPowerups("normal"), "tests"), 3);
+});
+check("friday mode: score multiplier is 1.5 and normal is unchanged", function () {
+  var base = L.levelScore(2, 30, 1);
+  assert.strictEqual(L.levelScore(2, 30, 1, "normal"), base);
+  assert.strictEqual(L.levelScore(2, 30, 1, "friday"), Math.round(base * 1.5));
+  var r = L.clearLevel(L.newRun(), 2, 30, true, "friday");
+  assert.strictEqual(r.gained, Math.round(L.levelScore(2, 30, 0) * 1.5));
+  assert.strictEqual(r.run.score, r.gained);
+});
+check("mode comes from ?mode=friday; title bar names the mode", function () {
+  assert.strictEqual(L.modeFromSearch("?mode=friday"), "friday");
+  assert.strictEqual(L.modeFromSearch("?x=1&mode=FRIDAY"), "friday");
+  assert.strictEqual(L.modeFromSearch("?mode=bogus"), "normal");
+  assert.strictEqual(L.modeFromSearch(""), "normal");
+  assert(/FRIDAY 17:00/.test(L.modeTitle("friday")));
+  assert(/normal/.test(L.modeTitle("normal")));
+});
+check("best score is stored under a separate key per mode", function () {
+  var store = {}, fake = {
+    getItem: function (k) { return k in store ? store[k] : null; },
+    setItem: function (k, v) { store[k] = v; }
+  };
+  assert.notStrictEqual(L.bestKey("normal"), L.bestKey("friday"));
+  assert.strictEqual(L.saveBest(fake, "normal", 500), 500);
+  assert.strictEqual(L.saveBest(fake, "friday", 300), 300);
+  assert.strictEqual(L.saveBest(fake, "normal", 200), 500);
+  assert.strictEqual(L.loadBest(fake, "friday"), 300);
+  assert.strictEqual(Object.keys(store).length, 2);
+  var broken = { getItem: function () { throw new Error("no"); }, setItem: function () { throw new Error("no"); } };
+  assert.strictEqual(L.loadBest(broken, "normal"), 0);
+  assert.strictEqual(L.saveBest(broken, "normal", 9), 9);
+});
+
 var V = require("./tools/validate.js");
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
 function problemsFor(mutate) {

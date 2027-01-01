@@ -167,13 +167,52 @@
     return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
   }
 
+  // ---- Modes. "friday" is the hard one: Friday 17:00. ----
+  var MODES = {
+    normal: { id: "normal", name: "Normal", fuse: 1, tests: 3, blame: 2, multiplier: 1,
+              blurb: "Full fuse, three test runs and two blames per level." },
+    friday: { id: "friday", name: "Friday 17:00", fuse: 0.6, tests: 1, blame: 0, multiplier: 1.5,
+              blurb: "60% of the fuse, one test run per level, no blame, score x1.5." }
+  };
+  function modeOf(id) { return MODES[id] || MODES.normal; }
+
+  // Reads ?mode=friday from a location.search string. Anything else is normal.
+  function modeFromSearch(search) {
+    var m = /[?&]mode=([^&#]*)/.exec(search || "");
+    return m && MODES.hasOwnProperty(m[1].toLowerCase()) ? m[1].toLowerCase() : "normal";
+  }
+
+  function modeTitle(id) {
+    return "merge-defuser ~ release/" + (id === "friday" ? "friday-17-00 [FRIDAY 17:00 hard mode]" : "tuesday-10-00 [normal]");
+  }
+
+  // Best score per mode, kept under separate localStorage keys.
+  // `storage` is anything with getItem/setItem (localStorage, or a fake).
+  function bestKey(id) { return "merge-defuser.best." + modeOf(id).id; }
+  function loadBest(storage, id) {
+    try {
+      var n = parseInt(storage.getItem(bestKey(id)), 10);
+      return n > 0 ? n : 0;
+    } catch (e) { return 0; }
+  }
+  // Stores the score when it beats the best. Returns the best after the call.
+  function saveBest(storage, id, score) {
+    var best = loadBest(storage, id);
+    if (score > best) {
+      best = score;
+      try { storage.setItem(bestKey(id), String(score)); } catch (e) { /* private mode: fine */ }
+    }
+    return best;
+  }
+
   // ---- The fuse. Pure: every function takes the time (ms) as an argument. ----
   var WRONG_DEPLOY_PENALTY = 10; // seconds lost per failed deploy
   var WARN_SECONDS = 10;         // the calm pulse starts here
 
   // Seconds on the fuse for a scenario at a position in the run.
-  function fuseSeconds(hunkCount, levelIndex) {
-    return Math.max(30, 25 + 20 * hunkCount - 3 * levelIndex);
+  function fuseSeconds(hunkCount, levelIndex, mode) {
+    var m = modeOf(mode);
+    return Math.max(Math.round(30 * m.fuse), Math.round((25 + 20 * hunkCount - 3 * levelIndex) * m.fuse));
   }
 
   function newTimer(totalSeconds, nowMs) {
@@ -228,16 +267,17 @@
   var HUNK_POINTS = 100, SECOND_POINTS = 10, STREAK_POINTS = 25, STREAK_CAP = 5;
 
   // Score for a cleared level. `streak` counts clean levels before this one.
-  function levelScore(hunkCount, secondsLeft, streak) {
-    return hunkCount * HUNK_POINTS + Math.floor(secondsLeft) * SECOND_POINTS +
+  function levelScore(hunkCount, secondsLeft, streak, mode) {
+    var base = hunkCount * HUNK_POINTS + Math.floor(secondsLeft) * SECOND_POINTS +
       Math.min(streak, STREAK_CAP) * STREAK_POINTS;
+    return Math.round(base * modeOf(mode).multiplier);
   }
 
   function newRun() { return { level: 0, score: 0, streak: 0, cleared: 0 }; }
 
   // Returns { run, gained }. `clean` is true when no deploy failed on this level.
-  function clearLevel(run, hunkCount, secondsLeft, clean) {
-    var gained = levelScore(hunkCount, secondsLeft, run.streak);
+  function clearLevel(run, hunkCount, secondsLeft, clean, mode) {
+    var gained = levelScore(hunkCount, secondsLeft, run.streak, mode);
     return {
       gained: gained,
       run: { level: run.level + 1, score: run.score + gained,
@@ -258,8 +298,9 @@
   // Per-level power-up uses. Each is limited.
   var POWERUP_LIMITS = { rerere: 1, blame: 2, tests: 3 };
 
-  function newPowerups() {
-    return { rerere: POWERUP_LIMITS.rerere, blame: POWERUP_LIMITS.blame, tests: POWERUP_LIMITS.tests };
+  function newPowerups(mode) {
+    var m = modeOf(mode);
+    return { rerere: POWERUP_LIMITS.rerere, blame: m.blame, tests: m.tests };
   }
 
   function usesLeft(powerups, name) { return powerups[name] > 0 ? powerups[name] : 0; }
@@ -343,6 +384,8 @@
   }
 
   var api = {
+    MODES: MODES, modeOf: modeOf, modeFromSearch: modeFromSearch, modeTitle: modeTitle,
+    bestKey: bestKey, loadBest: loadBest, saveBest: saveBest,
     CHOICES: CHOICES, hunkLines: hunkLines, hunksOf: hunksOf, resolve: resolve,
     testPasses: testPasses, evaluate: evaluate, allPass: allPass,
     combinations: combinations, winningCombos: winningCombos,
