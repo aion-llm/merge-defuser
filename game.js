@@ -16,6 +16,8 @@
   var testsList = document.getElementById("tests");
   var summary = document.getElementById("summary");
   var verdict = document.getElementById("verdict");
+  var rerereBtn = document.getElementById("rerere");
+  var blameBtn = document.getElementById("blame");
   var runBtn = document.getElementById("runtests");
   var deployBtn = document.getElementById("deploy");
   var brief = document.getElementById("brief");
@@ -24,6 +26,8 @@
   var focus = 0;
   var powerups = L.newPowerups();
   var lastRun = null;
+  var memory = {};
+  var blamed = [];
   function now() { return Date.now(); }
 
   var ICONS = { ours: "\u2190", theirs: "\u2192", both: "+", none: "\u00d7" };
@@ -69,7 +73,7 @@
   function render() {
     brief.textContent = scenario.title + ": " + scenario.brief;
     board.textContent = "";
-    var rows = L.rows(scenario, choices);
+    var rows = L.rows(scenario, choices, blamed);
     var currentHunk = -2, box = null, lastHunk = -1;
     rows.forEach(function (r) {
       if (r.hunk !== currentHunk) {
@@ -109,6 +113,10 @@
 
   function renderPowerups() {
     runBtn.textContent = "RUN TESTS (t) x" + L.usesLeft(powerups, "tests") + " -" + L.RUN_TESTS_COST + "s";
+    rerereBtn.textContent = "RERERE (r) x" + L.usesLeft(powerups, "rerere");
+    rerereBtn.disabled = phase !== "play" || !L.usesLeft(powerups, "rerere");
+    blameBtn.textContent = "BLAME (b) x" + L.usesLeft(powerups, "blame");
+    blameBtn.disabled = phase !== "play" || !L.usesLeft(powerups, "blame");
     runBtn.disabled = phase !== "play" || !L.usesLeft(powerups, "tests");
   }
 
@@ -124,6 +132,38 @@
     renderTests();
     tick();
   }
+  function doRerere() {
+    if (phase !== "play" || !L.usesLeft(powerups, "rerere")) return;
+    var hit = L.rerere(scenario, choices, focus, memory);
+    verdict.className = "verdict";
+    if (!hit) {
+      verdict.textContent = "rerere: no recorded resolution for these conflicts yet (no use spent). Clear levels to teach it.";
+      return;
+    }
+    powerups = L.spendPowerup(powerups, "rerere");
+    choices = L.applyChoice(choices, hit.index, hit.choice);
+    focus = hit.index;
+    render();
+    verdict.textContent = "rerere: reused a recorded resolution for conflict " + (hit.index + 1) +
+      " (" + L.LABELS[hit.choice] + ").";
+  }
+
+  function doBlame() {
+    if (phase !== "play") return;
+    verdict.className = "verdict";
+    if (blamed.indexOf(focus) !== -1) {
+      verdict.textContent = "blame: you already know who wrote conflict " + (focus + 1) + " (no use spent).";
+      return;
+    }
+    if (!L.usesLeft(powerups, "blame")) return;
+    powerups = L.spendPowerup(powerups, "blame");
+    blamed = blamed.concat([focus]);
+    var b = L.blame(scenario, focus);
+    render();
+    verdict.textContent = "blame: ours was " + b.ours + "; theirs was " + b.theirs + ".";
+  }
+  rerereBtn.addEventListener("click", doRerere);
+  blameBtn.addEventListener("click", doBlame);
   runBtn.addEventListener("click", doRunTests);
 
   function doDeploy() {
@@ -133,6 +173,7 @@
       var left = L.remaining(timer, now());
       var res = L.clearLevel(run, hunkCount, left, clean);
       run = res.run;
+      memory = L.remember(memory, scenario, choices);
       phase = "won";
       showWin(res.gained, left);
     } else if (d.status === "conflicts") {
@@ -158,6 +199,8 @@
       if (e.target && e.target.tagName === "BUTTON") return;
       e.preventDefault(); doDeploy(); return;
     }
+    if (e.key === "r" || e.key === "R") { e.preventDefault(); doRerere(); return; }
+    if (e.key === "b" || e.key === "B") { e.preventDefault(); doBlame(); return; }
     if (e.key === "t" || e.key === "T") { e.preventDefault(); doRunTests(); return; }
     var c = L.choiceForKey(e.key);
     if (c) { e.preventDefault(); choose(focus, c); return; }
@@ -194,6 +237,7 @@
     focus = 0;
     powerups = L.newPowerups();
     lastRun = null;
+    blamed = [];
     clean = true;
     phase = "play";
     lastKey = -1;
@@ -232,7 +276,7 @@
       L.formatTime(left) + " left on the fuse."));
     overlay.appendChild(el("p", null, "+" + gained + " points | total " + run.score +
       " | streak " + run.streak + (clean ? "" : " (a failed deploy broke the streak)")));
-    overlay.appendChild(last ? panelButton("PLAY AGAIN", function () { run = L.newRun(); startLevel(); })
+    overlay.appendChild(last ? panelButton("PLAY AGAIN", function () { run = L.newRun(); memory = {}; startLevel(); })
                              : panelButton("NEXT LEVEL", startLevel));
     overlay.lastChild.focus();
   }

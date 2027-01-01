@@ -25,11 +25,13 @@
     <p id="summary" class="summary" role="status" aria-live="polite"></p>
   </section>
   <div class="deploybar">
+    <button type="button" id="rerere" class="deploy">RERERE (r)</button>
+    <button type="button" id="blame" class="deploy">BLAME (b)</button>
     <button type="button" id="runtests" class="deploy">RUN TESTS (t)</button>
     <button type="button" id="deploy" class="deploy">DEPLOY <span class="dim">(Enter)</span></button>
     <p id="verdict" class="verdict" role="status" aria-live="assertive"></p>
   </div>
-  <p class="help dim">Keys: 1-4 choose for the marked conflict, arrows move between conflicts, t runs the tests (costs 5 seconds).</p>
+  <p class="help dim">Keys: 1-4 choose for the marked conflict, arrows move between conflicts, r rerere (reuse a past resolution), b blame (who wrote this), t run tests (costs 5 seconds).</p>
 </main>
 <script src="scenarios.js"></script>
 <script src="logic.js"></script>

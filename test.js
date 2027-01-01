@@ -238,5 +238,42 @@ check("power-up uses are limited and spending is pure", function () {
   assert.strictEqual(L.usesLeft(p, "rerere"), L.POWERUP_LIMITS.rerere);
 });
 
+check("rerere only solves a hunk pattern that was solved before", function () {
+  var s = scenarios[0];
+  assert.strictEqual(L.rerere(s, [null], 0, {}), null);
+  var mem = L.remember({}, s, s.solution);
+  assert.strictEqual(mem[L.hunkSignature(L.hunksOf(s)[0])], "ours");
+  assert.deepStrictEqual(L.rerere(s, [null], 0, mem), { index: 0, choice: "ours" });
+  // already applied: nothing to do
+  assert.strictEqual(L.rerere(s, ["ours"], 0, mem), null);
+  // a different conflict is not remembered
+  assert.strictEqual(L.rerere(scenarios[1], [null], 0, mem), null);
+  // remember is pure
+  assert.deepStrictEqual(L.remember({}, s, s.solution) !== mem, true);
+});
+
+check("rerere prefers the focused hunk and spends one limited use", function () {
+  var s = scenarios[2]; // two hunks
+  var mem = L.remember({}, s, s.solution);
+  assert.strictEqual(L.rerere(s, [null, null], 1, mem).index, 1);
+  assert.strictEqual(L.rerere(s, [null, null], 0, mem).index, 0);
+  var p = L.spendPowerup(L.newPowerups(), "rerere");
+  assert.strictEqual(L.usesLeft(p, "rerere"), L.POWERUP_LIMITS.rerere - 1);
+  assert.strictEqual(L.spendPowerup(p, "rerere"), null);
+});
+
+check("blame names both authors and only marks revealed hunks", function () {
+  var s = scenarios[0];
+  assert.deepStrictEqual(L.blame(s, 0), { ours: "written after a long lunch", theirs: "written at 2am" });
+  assert.strictEqual(L.blame(s, 5), null);
+  var plain = L.rows(s, [null]).filter(function (r) { return r.note; }).map(function (r) { return r.note; });
+  assert(plain.every(function (n) { return n.indexOf("blame") === -1; }));
+  var shown = L.rows(s, [null], [0]).filter(function (r) { return r.note; }).map(function (r) { return r.note; });
+  assert(shown[1].indexOf("blame: written at 2am") !== -1);
+  assert.strictEqual(L.usesLeft(L.newPowerups(), "blame"), L.POWERUP_LIMITS.blame);
+  var p = L.spendPowerup(L.spendPowerup(L.newPowerups(), "blame"), "blame");
+  assert.strictEqual(L.spendPowerup(p, "blame"), null);
+});
+
 if (failures) { console.log(failures + " failed"); process.exit(1); }
 console.log("all passed");

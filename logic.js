@@ -112,7 +112,8 @@
   // Display rows for the board. An undecided hunk shows its conflict markers
   // and each side's commit note; a decided hunk shows the lines that were kept.
   // Row: { kind: text|marker|ours|theirs|kept|empty, text, hunk }
-  function rows(scenario, choices) {
+  // `blamed` (optional) lists hunk indexes whose authors were revealed.
+  function rows(scenario, choices, blamed) {
     var out = [];
     var h = 0;
     scenario.segments.forEach(function (seg) {
@@ -128,11 +129,14 @@
         kept.forEach(function (t) { out.push({ kind: "kept", text: t, hunk: i }); });
         return;
       }
-      out.push({ kind: "marker", text: "<<<<<<< ours", note: seg.ours.msg, hunk: i });
+      var shown = blamed && blamed.indexOf(i) !== -1;
+      out.push({ kind: "marker", text: "<<<<<<< ours",
+        note: shown ? seg.ours.msg + " | blame: " + seg.ours.who : seg.ours.msg, hunk: i });
       seg.ours.lines.forEach(function (t) { out.push({ kind: "ours", text: t, hunk: i }); });
       out.push({ kind: "marker", text: "=======", hunk: i });
       seg.theirs.lines.forEach(function (t) { out.push({ kind: "theirs", text: t, hunk: i }); });
-      out.push({ kind: "marker", text: ">>>>>>> theirs", note: seg.theirs.msg, hunk: i });
+      out.push({ kind: "marker", text: ">>>>>>> theirs",
+        note: shown ? seg.theirs.msg + " | blame: " + seg.theirs.who : seg.theirs.msg, hunk: i });
     });
     return out;
   }
@@ -298,6 +302,41 @@
     };
   }
 
+  // ---- rerere: remembers how a conflict was resolved and reuses it ----
+  // Two hunks are the same conflict when both sides have identical lines.
+  function hunkSignature(hunk) {
+    return hunk.ours.lines.join("\n") + "\u0001" + hunk.theirs.lines.join("\n");
+  }
+
+  // Records the choices of a won level. Returns a new memory object.
+  function remember(memory, scenario, choices) {
+    var next = {};
+    Object.keys(memory).forEach(function (k) { next[k] = memory[k]; });
+    hunksOf(scenario).forEach(function (h, i) { next[hunkSignature(h)] = choices[i]; });
+    return next;
+  }
+
+  // Finds a hunk to auto-solve from memory: the focused one first, then the
+  // first other. Returns { index, choice } or null when nothing is remembered
+  // (or everything remembered is already applied).
+  function rerere(scenario, choices, focus, memory) {
+    var hs = hunksOf(scenario);
+    var order = [focus].concat(hs.map(function (h, i) { return i; }).filter(function (i) { return i !== focus; }));
+    for (var n = 0; n < order.length; n++) {
+      var i = order[n];
+      if (i < 0 || i >= hs.length) continue;
+      var c = memory[hunkSignature(hs[i])];
+      if (c && choices[i] !== c) return { index: i, choice: c };
+    }
+    return null;
+  }
+
+  // Who wrote each side of a hunk.
+  function blame(scenario, index) {
+    var h = hunksOf(scenario)[index];
+    return h ? { ours: h.ours.who, theirs: h.theirs.who } : null;
+  }
+
   function failingTests(scenario, choices) {
     return evaluate(scenario, choices).filter(function (r) { return !r.ok; })
       .map(function (r) { return r.name; });
@@ -313,6 +352,7 @@
     newTimer: newTimer, remaining: remaining, expired: expired, penalize: penalize, tension: tension,
     announceKey: announceKey, announceText: announceText, levelOrder: levelOrder, levelScore: levelScore,
     newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, runFinished: runFinished,
+    hunkSignature: hunkSignature, remember: remember, rerere: rerere, blame: blame,
     RUN_TESTS_COST: RUN_TESTS_COST, POWERUP_LIMITS: POWERUP_LIMITS, newPowerups: newPowerups, usesLeft: usesLeft,
     spendPowerup: spendPowerup, runTests: runTests, testsView: testsView, failingTests: failingTests
   };

@@ -19,6 +19,11 @@ calmer afternoon.
 - **Run tests** (`t`) refreshes the panel but costs 5 seconds, and you only
   get a few runs per level. Reason from test names, commit notes and function
   names first.
+- **Power-ups**, each limited per level: `r` **rerere** re-applies a
+  resolution you recorded by winning an earlier level, but only for a conflict
+  you have really solved before (no match, no use spent); `b` **blame**
+  reveals who wrote each side of the focused conflict ("written at 2am");
+  `t` is run tests. Remaining uses are shown on the buttons.
 - **Deploy** (Enter) with conflicts left is refused; deploying with red tests
   rolls back and costs 10 seconds. All green wins the level.
 
