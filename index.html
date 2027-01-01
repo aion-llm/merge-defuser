@@ -11,9 +11,13 @@
   <header class="bar">
     <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="title">merge-defuser ~ release/friday-17-00</span>
-    <span class="fuse" id="fuse" role="timer" aria-label="deploy fuse">--:--</span>
+    <span class="fuse" id="fuse" aria-hidden="true">--:--</span>
   </header>
+  <div class="fusebar amber" id="fusebar" aria-hidden="true"><div class="fusefill" id="fusefill"></div></div>
+  <p class="scorebar dim" id="score"></p>
+  <p class="sr-only" id="clock" role="status" aria-live="polite"></p>
   <p class="brief" id="brief"></p>
+  <section class="overlay" id="overlay" hidden aria-live="assertive"></section>
   <section class="screen" id="board" aria-label="conflicted file"></section>
   <section class="tests" aria-labelledby="tests-h">
     <h2 id="tests-h">$ npm test</h2>

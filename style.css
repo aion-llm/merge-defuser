@@ -93,3 +93,23 @@ body {
 .verdict { margin: 0; font-weight: bold; }
 .verdict.bad { color: var(--red); }
 .verdict.win { color: var(--amber); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.scorebar { margin: 0; padding: 6px 16px 0; font-size: 13px; }
+.fusebar { height: 6px; background: #1a2028; }
+.fusefill { height: 100%; width: 100%; background: var(--amber); transition: width 0.25s linear; }
+.fusebar.red .fusefill { background: var(--red); }
+.fusebar.critical .fusefill, .fusebar.out .fusefill { background: var(--red); }
+@media (prefers-reduced-motion: no-preference) {
+  .fusebar.motion.critical .fusefill { animation: pulse 2s ease-in-out infinite; }
+}
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .fusefill { transition: none; } }
+.overlay { margin: 16px; padding: 16px; border: 2px solid var(--amber); background: #0e1216; }
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0 0 8px; font-size: 18px; color: var(--amber); }
+.overlay.lose { border-color: var(--red); }
+.overlay.lose h2 { color: var(--red); }
+.overlay ul.failed { list-style: none; margin: 0 0 8px; padding: 0; }
+.overlay li.fail { color: var(--red); }
+.overlay li .tag { font-weight: bold; }

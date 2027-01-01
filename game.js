@@ -1,17 +1,27 @@
 (function () {
   "use strict";
   var L = window.MDLogic;
-  var scenario = window.MDScenarios.filter(function (s) { return s.id === "rate-limit"; })[0];
+  var order = L.levelOrder(window.MDScenarios);
+  var run = L.newRun();
+  var scenario = order[0];
+  var timer = null, clean = true, phase = "play", lastKey = -1;
+  var fuseText = document.getElementById("fuse");
+  var fuseBar = document.getElementById("fusebar");
+  var fuseFill = document.getElementById("fusefill");
+  var clock = document.getElementById("clock");
+  var overlay = document.getElementById("overlay");
+  var scoreEl = document.getElementById("score");
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var board = document.getElementById("board");
   var testsList = document.getElementById("tests");
   var summary = document.getElementById("summary");
   var verdict = document.getElementById("verdict");
   var deployBtn = document.getElementById("deploy");
-  var won = false;
   var brief = document.getElementById("brief");
-  var hunkCount = L.hunksOf(scenario).length;
-  var choices = L.initialChoices(scenario);
+  var hunkCount = 0;
+  var choices = [];
   var focus = 0;
+  function now() { return Date.now(); }
 
   var ICONS = { ours: "\u2190", theirs: "\u2192", both: "+", none: "\u00d7" };
 
@@ -23,7 +33,7 @@
   }
 
   function choose(index, choice) {
-    if (won) return;
+    if (phase !== "play") return;
     var hadFocus = document.activeElement && document.activeElement.classList.contains("choice");
     choices = L.applyChoice(choices, index, choice);
     focus = index;
@@ -94,21 +104,26 @@
   }
 
   function doDeploy() {
-    if (won) return;
+    if (phase !== "play") return;
     var d = L.deploy(scenario, choices);
     if (d.status === "win") {
-      won = true;
-      verdict.className = "verdict win";
-      verdict.textContent = "\u2713 DEPLOYED. All " + d.panel.total + " tests green. Nobody will ever know.";
-      deployBtn.disabled = true;
+      var left = L.remaining(timer, now());
+      var res = L.clearLevel(run, hunkCount, left, clean);
+      run = res.run;
+      phase = "won";
+      showWin(res.gained, left);
     } else if (d.status === "conflicts") {
       verdict.className = "verdict bad";
       verdict.textContent = "\u2717 REFUSED. " + d.panel.undecided + " conflict marker" +
         (d.panel.undecided === 1 ? "" : "s") + " still in the file.";
     } else {
+      clean = false;
+      timer = L.penalize(timer, L.WRONG_DEPLOY_PENALTY);
       verdict.className = "verdict bad";
       verdict.textContent = "\u2717 DEPLOY FAILED. " + (d.panel.total - d.panel.passed) +
-        " test" + (d.panel.total - d.panel.passed === 1 ? "" : "s") + " red. Rolling back.";
+        " test" + (d.panel.total - d.panel.passed === 1 ? "" : "s") + " red. Rolling back. -" +
+        L.WRONG_DEPLOY_PENALTY + "s on the fuse.";
+      tick();
     }
   }
   deployBtn.addEventListener("click", doDeploy);
@@ -127,5 +142,98 @@
     if (d) { e.preventDefault(); focus = L.moveFocus(focus, d, hunkCount); render(); }
   });
 
-  render();
+  // ---- the fuse ----
+  function tick() {
+    if (phase !== "play" || !timer) return;
+    var t = L.tension(timer, now());
+    fuseText.textContent = L.formatTime(t.left) +
+      (reduced && t.stage === "critical" ? "  !! HURRY" : "");
+    fuseFill.style.width = Math.round(t.fraction * 100) + "%";
+    fuseBar.className = "fusebar " + t.stage + (reduced ? "" : " motion");
+    var key = L.announceKey(t.left);
+    if (key !== lastKey) { lastKey = key; clock.textContent = L.announceText(t.left); }
+    if (t.stage === "out") lose();
+  }
+
+  function levelLabel() {
+    return "Level " + (run.level + 1) + " of " + order.length;
+  }
+
+  function updateScore() {
+    scoreEl.textContent = levelLabel() + " | score " + run.score + " | streak " + run.streak;
+  }
+
+  function startLevel() {
+    scenario = order[run.level];
+    hunkCount = L.hunksOf(scenario).length;
+    choices = L.initialChoices(scenario);
+    focus = 0;
+    clean = true;
+    phase = "play";
+    lastKey = -1;
+    timer = L.newTimer(L.fuseSeconds(hunkCount, run.level), now());
+    overlay.hidden = true;
+    overlay.textContent = "";
+    verdict.textContent = "";
+    verdict.className = "verdict";
+    deployBtn.disabled = false;
+    updateScore();
+    render();
+    tick();
+  }
+
+  function panelButton(label, onClick) {
+    var b = el("button", "deploy", label);
+    b.type = "button";
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function show(title, cls) {
+    overlay.textContent = "";
+    overlay.hidden = false;
+    overlay.className = "overlay " + cls;
+    overlay.appendChild(el("h2", null, title));
+  }
+
+  function showWin(gained, left) {
+    deployBtn.disabled = true;
+    updateScore();
+    var last = L.runFinished(run, order.length);
+    show(last ? "ALL RELEASES SHIPPED" : "\u2713 DEPLOYED. Nobody will ever know.", "win");
+    overlay.appendChild(el("p", null, "All " + L.hunksOf(scenario).length + " conflicts resolved with " +
+      L.formatTime(left) + " left on the fuse."));
+    overlay.appendChild(el("p", null, "+" + gained + " points | total " + run.score +
+      " | streak " + run.streak + (clean ? "" : " (a failed deploy broke the streak)")));
+    overlay.appendChild(last ? panelButton("PLAY AGAIN", function () { run = L.newRun(); startLevel(); })
+                             : panelButton("NEXT LEVEL", startLevel));
+    overlay.lastChild.focus();
+  }
+
+  function lose() {
+    phase = "lost";
+    deployBtn.disabled = true;
+    run = L.loseLevel(run);
+    updateScore();
+    fuseText.textContent = "00:00";
+    fuseFill.style.width = "0%";
+    fuseBar.className = "fusebar out";
+    show("THE RELEASE WENT OUT BROKEN", "lose");
+    overlay.appendChild(el("p", null, "The fuse ran out with conflicts in production. Failing tests:"));
+    var ul = el("ul", "failed");
+    var names = L.failingTests(scenario, choices);
+    names.forEach(function (n) {
+      var li = el("li", "fail");
+      li.appendChild(el("span", "tag", "\u2717 FAIL"));
+      li.appendChild(document.createTextNode(" " + n));
+      ul.appendChild(li);
+    });
+    overlay.appendChild(ul);
+    overlay.appendChild(el("p", null, "Streak reset. Score kept: " + run.score + "."));
+    overlay.appendChild(panelButton("RETRY LEVEL", startLevel));
+    overlay.lastChild.focus();
+  }
+
+  setInterval(tick, 250);
+  startLevel();
 })();
