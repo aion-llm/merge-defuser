@@ -12,3 +12,5 @@ jobs:
         with:
           node-version: 20
       - run: node test.js
+      - run: node tools/validate.js
+      - run: node tools/solver.js
