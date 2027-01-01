@@ -3,14 +3,15 @@ var assert = require("assert");
 var L = require("./logic.js");
 var scenarios = require("./scenarios.js");
 
+var TRAPS_EXPECTED = 4;
 var failures = 0;
 function check(name, fn) {
   try { fn(); console.log("ok   " + name); }
   catch (e) { failures++; console.log("FAIL " + name + "\n     " + e.message); }
 }
 
-check("eight scenarios with unique ids", function () {
-  assert.strictEqual(scenarios.length, 8);
+check("scenarios have unique ids", function () {
+  assert(scenarios.length >= 8);
   var ids = {};
   scenarios.forEach(function (s) { assert(!ids[s.id]); ids[s.id] = 1; });
 });
@@ -37,6 +38,43 @@ scenarios.forEach(function (s) {
       });
     });
   });
+});
+
+check("trap scenarios: the tempting choice on the trap hunk loses", function () {
+  var traps = scenarios.filter(function (s) { return s.trap; });
+  assert(traps.length >= TRAPS_EXPECTED, "trap scenarios: " + traps.length);
+  traps.forEach(function (s) {
+    assert.notStrictEqual(s.solution[s.trap.hunk], s.trap.choice, s.id);
+    var c = s.solution.slice();
+    c[s.trap.hunk] = s.trap.choice;
+    assert.strictEqual(L.deploy(s, c).status, "red", s.id);
+  });
+});
+
+check("rerere finds hunks that repeat across scenarios after the earlier one is won", function () {
+  var byId = {};
+  scenarios.forEach(function (s) { byId[s.id] = s; });
+  var rl = byId["rate-limit"], ff = byId["final-final"];
+  var mem = L.remember({}, rl, rl.solution);
+  var later = scenarios.filter(function (s) {
+    return s !== rl && L.hunksOf(s).some(function (h, i) {
+      var hit = L.rerere(s, L.initialChoices(s), i, mem);
+      return hit && hit.index === i;
+    });
+  });
+  assert(later.length >= 1, "no scenario repeats a rate-limit hunk");
+  later.forEach(function (s) {
+    var hit, choices = L.initialChoices(s);
+    while ((hit = L.rerere(s, choices, 0, mem))) {
+      assert.strictEqual(hit.choice, s.solution[hit.index], s.id + " hunk " + hit.index);
+      choices = L.applyChoice(choices, hit.index, hit.choice);
+    }
+  });
+  var mem2 = L.remember(mem, ff, ff.solution);
+  assert(scenarios.some(function (s) {
+    var h = L.rerere(s, L.initialChoices(s), 0, mem2);
+    return s !== ff && s !== rl && h && h.choice === s.solution[h.index];
+  }));
 });
 
 check("resolve joins text and chosen sides", function () {

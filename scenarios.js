@@ -210,6 +210,106 @@
         { name: "builds the line with a template string", pass: [[2, ["ours"]]] }
       ],
       solution: ["both", "ours", "ours"]
+    },
+    {
+      id: "slug-twins", title: "Twin Slugs", difficulty: 2, trap: { hunk: 0, choice: "both" },
+      brief: "Two people wrote slugify. Management wants both. The compiler does not.",
+      segments: [
+        H(S("feat: add slugify", "written at 2am",
+              ["function slugify(s) { return s.toLowerCase(); }"]),
+          S("feat: add slugify (with dashes)", "the person who reads the ticket",
+              ["function slugify(s) { return s.trim().toLowerCase().replace(/ /g, \"-\"); }"])),
+        T(["function postUrl(title) {"]),
+        H(S("fix: use the slug in urls", "the intern, proudly",
+              ["  return \"/posts/\" + slugify(title);"]),
+          S("fix: urls are just titles", "the intern, yesterday",
+              ["  return \"/posts/\" + title;"])),
+        T(["}"]),
+        H(S("chore: export slugify", "an exporter",
+              ["export { slugify };"]),
+          S("chore: export titleCase", "a different exporter",
+              ["export { titleCase };"]))
+      ],
+      tests: [
+        { name: "turns spaces into dashes", pass: [[0, ["theirs"]]] },
+        { name: "slugify is defined exactly once", pass: [[0, ["ours", "theirs"]]] },
+        { name: "post urls contain the slug", pass: [[1, ["ours"]]] },
+        { name: "exports slugify", pass: [[2, ["ours", "both"]]] },
+        { name: "exports titleCase", pass: [[2, ["theirs", "both"]]] }
+      ],
+      solution: ["theirs", "ours", "both"]
+    },
+    {
+      id: "dead-code-walking", title: "Dead Code Walking", difficulty: 2, trap: { hunk: 0, choice: "ours" },
+      brief: "One branch deleted the helper as dead code. The other branch calls it.",
+      segments: [
+        H(S("refactor: delete dead helper", "a tidy person",
+              []),
+          S("chore: keep the helper", "a cautious person",
+              ["function roundUp(n) { return Math.ceil(n); }"])),
+        T(["function pageCount(total, size) {"]),
+        H(S("fix: a page is a whole number", "a librarian",
+              ["  return roundUp(total / size);"]),
+          S("perf: fractional pages are fine", "a physicist",
+              ["  return total / size;"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "page count is a whole number", pass: [[1, ["ours"]]] },
+        { name: "roundUp exists wherever it is called", pass: [[0, ["theirs", "both"]]] },
+        { name: "roundUp is defined only once", pass: [[0, ["theirs"]]] }
+      ],
+      solution: ["theirs", "ours"]
+    },
+    {
+      id: "almost-right", title: "Almost Right", difficulty: 3, trap: { hunk: 0, choice: "theirs" },
+      brief: "Each half looks correct. Together they are one off. Which ones go together?",
+      segments: [
+        T(["function printAll(batch) {"]),
+        H(S("fix: last is length minus one", "written after standup",
+              ["  const last = batch.length - 1;"]),
+          S("fix: last is the length", "written before standup",
+              ["  const last = batch.length;"])),
+        H(S("fix: include the last one", "a careful reviewer",
+              ["  for (let i = 0; i <= last; i++) {"]),
+          S("fix: stop before the end", "a nervous reviewer",
+              ["  for (let i = 0; i < last; i++) {"])),
+        T(["    visit(batch[i]);", "  }"]),
+        H(S("debug: print it all", "forgotten",
+              ["  console.log(batch);"]),
+          S("debug: print only the count", "remembered",
+              ["  console.debug(batch.length);"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "visits the last item exactly once", pass: [[0, ["ours"]], [1, ["ours"]]] },
+        { name: "never reads past the end", pass: [[0, ["ours"]], [1, ["ours", "theirs"]]] },
+        { name: "does not print the ids", pass: [[2, ["theirs", "none"]]] },
+        { name: "still says how many it fetched", pass: [[2, ["theirs", "both"]]] }
+      ],
+      solution: ["ours", "ours", "theirs"]
+    },
+    {
+      id: "import-twins", title: "Import Twins", difficulty: 1, trap: { hunk: 0, choice: "both" },
+      brief: "Both branches imported log. Rebasing made them look identical. They are not.",
+      segments: [
+        T(["// release.js"]),
+        H(S("chore: import log", "written at 2am",
+              ["import { log } from \"./log\";"]),
+          S("chore: import log and warn", "written at 3am",
+              ["import { log, warn } from \"./log\";"])),
+        H(S("release: we are on v2", "the release manager",
+              ["const VERSION = 2;"]),
+          S("release: we are on v3", "the release manager, later",
+              ["const VERSION = 3;"])),
+        T(["export { VERSION };"])
+      ],
+      tests: [
+        { name: "log is imported only once", pass: [[0, ["ours", "theirs"]]] },
+        { name: "warn can be called", pass: [[0, ["theirs"]]] },
+        { name: "release notes say v3", pass: [[1, ["theirs"]]] }
+      ],
+      solution: ["theirs", "theirs"]
     }
   ];
 
