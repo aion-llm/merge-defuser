@@ -908,6 +908,36 @@
         { name: "every row is HTML-escaped", pass: [[1, ["ours"]]] }
       ],
       solution: ["theirs", "ours"]
+    },
+    {
+      id: "signup-order", title: "Sign-up Order", difficulty: 3,
+      brief: "Three branches touched the sign-up handler. The order of the lines matters more than the lines.",
+      segments: [
+        T(["function signup(user) {"]),
+        H(S("feat: normalize the email", "the person who met a capital letter once",
+              ["  user.email = user.email.trim().toLowerCase();"]),
+          S("feat: validate the email", "the person who met a typo once",
+              ["  validate(user.email);"])),
+        H(S("feat: save the user", "the backend team",
+              ["  db.save(user);"]),
+          S("feat: send the welcome mail right away", "growth",
+              ["  mail.welcome(user.email);"])),
+        H(S("fix: log the user id only", "the privacy officer",
+              ["  log(\"signup\", user.id);"]),
+          S("chore: log everything, for debugging", "someone debugging",
+              ["  log(\"signup\", user);"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "emails are normalized", pass: [[0, ["ours", "both"]]] },
+        { name: "emails are validated", pass: [[0, ["theirs", "both"]]] },
+        { name: "an email is normalized before it is validated", pass: [[0, ["both"]]] },
+        { name: "the user is saved", pass: [[1, ["ours", "both"]]] },
+        { name: "the welcome mail comes from the queue, not from this request", pass: [[1, ["ours", "none"]]] },
+        { name: "the log never contains the whole user", pass: [[2, ["ours", "none"]]] },
+        { name: "each sign-up is logged", pass: [[2, ["ours", "both"]]] }
+      ],
+      solution: ["both", "ours", "ours"]
     }
   ];
 
