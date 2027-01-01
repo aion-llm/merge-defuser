@@ -37,9 +37,19 @@ calmer afternoon.
 ## Modes
 
 Pick one on the start screen (keys 1 and 2) or open `index.html?mode=friday`.
-**Friday 17:00** is the hard mode: about 60 percent of the fuse, one run-tests
+**Friday 17:00** is the hard mode: a shorter fuse (90 percent), one run-tests
 use per level, no blame, score x1.5. The title bar shows the mode and the best
 score is kept separately per mode in `localStorage`.
+
+## Balance
+
+`node tools/solver.js` plays every scenario with the declared solution and a
+human-like delay model (glance at the brief, a few seconds per conflict, more
+for a trap, tests run once, then deploy) and prints the time needed against the
+fuse per scenario and per difficulty band, in both modes. Fuse lengths come
+from the same model: a careful human clears normal mode with 11-22 percent
+spare (less as levels go on), and Friday 17:00 leaves only 1-13 percent. A
+failed deploy costs 10 seconds, so one slip there is usually fatal.
 
 ## Run it
 

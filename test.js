@@ -210,9 +210,8 @@ check("levels run from fewest hunks to most, using all scenarios", function () {
     assert.ok(L.hunksOf(order[i - 1]).length <= L.hunksOf(order[i]).length);
   }
   order.forEach(function (s) {
-    assert.ok(L.fuseSeconds(L.hunksOf(s).length, 0) >= 30);
+    assert.ok(L.fuseSeconds(s, 0) >= 10);
   });
-  assert.ok(L.fuseSeconds(2, 7) >= 30);
 });
 
 check("score from hunks, time left and streak", function () {
@@ -321,14 +320,28 @@ check("blame names both authors and only marks revealed hunks", function () {
   assert.strictEqual(L.spendPowerup(p, "blame"), null);
 });
 
-check("friday mode: fuse about 60 percent of normal, never below its floor", function () {
-  [1, 2, 4].forEach(function (h) {
-    var n = L.fuseSeconds(h, 0, "normal"), f = L.fuseSeconds(h, 0, "friday");
-    assert(Math.abs(f / n - 0.6) < 0.05, h + " hunks: " + f + " vs " + n);
+check("friday mode: fuse is 90 percent of normal, never below its floor", function () {
+  scenarios.forEach(function (s) {
+    var n = L.fuseSeconds(s, 0, "normal"), f = L.fuseSeconds(s, 0, "friday");
+    assert(Math.abs(f / n - 0.9) < 0.05, s.id + ": " + f + " vs " + n);
   });
-  assert.strictEqual(L.fuseSeconds(2, 3), L.fuseSeconds(2, 3, "normal"));
-  assert(L.fuseSeconds(1, 40, "friday") >= 18);
+  assert.strictEqual(L.fuseSeconds(scenarios[0], 3), L.fuseSeconds(scenarios[0], 3, "normal"));
+  assert(L.fuseSeconds(scenarios[0], 40, "friday") >= 10);
 });
+
+check("fuse: a careful human keeps 10-25 percent spare in normal mode, little on Friday", function () {
+  scenarios.forEach(function (s, i) {
+    var need = L.humanSeconds(s), normal = L.fuseSeconds(s, i), fri = L.fuseSeconds(s, i, "friday");
+    var spare = 1 - need / normal, tight = 1 - need / fri;
+    assert(spare >= 0.10 && spare <= 0.25, s.id + " normal spare " + spare.toFixed(3));
+    assert(tight >= 0 && tight <= 0.14, s.id + " friday spare " + tight.toFixed(3));
+  });
+  var tr = JSON.parse(JSON.stringify(scenarios.filter(function (s) { return s.trap; })[0]));
+  var plain = JSON.parse(JSON.stringify(tr)); delete plain.trap;
+  assert(L.humanSeconds(tr) > L.humanSeconds(plain), "a trap takes longer to read");
+  assert(L.spareTarget(0) > L.spareTarget(20) && L.spareTarget(99) >= 0.12);
+});
+
 check("friday mode: one test run, no blame, rerere kept", function () {
   var p = L.newPowerups("friday");
   assert.strictEqual(L.usesLeft(p, "tests"), 1);
@@ -520,6 +533,17 @@ check("contrast: the palette meets 4.5:1 for every text and background pair", fu
   // Buttons: dark text on amber, and on red when hovered.
   assert(L.contrastRatio(v["on-amber"], v.amber) >= 4.5);
   assert(L.contrastRatio(v["on-amber"], v.red) >= 4.5);
+});
+
+check("solver: the declared solution clears every scenario in both modes", function () {
+  var S = require("./tools/solver.js");
+  ["normal", "friday"].forEach(function (mode) {
+    scenarios.forEach(function (s, i) {
+      var r = S.play(s, i, mode);
+      assert(r.cleared, s.id + " not cleared in " + mode + ": " + r.needed.toFixed(1) + "s of " + r.fuse + "s");
+      assert(Math.abs(r.needed - L.humanSeconds(s)) < 0.01 || r.needed <= r.fuse);
+    });
+  });
 });
 
 Promise.all(pending).then(function () {

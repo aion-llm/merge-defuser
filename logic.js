@@ -171,8 +171,8 @@
   var MODES = {
     normal: { id: "normal", name: "Normal", fuse: 1, tests: 3, blame: 2, multiplier: 1,
               blurb: "Full fuse, three test runs and two blames per level." },
-    friday: { id: "friday", name: "Friday 17:00", fuse: 0.6, tests: 1, blame: 0, multiplier: 1.5,
-              blurb: "60% of the fuse, one test run per level, no blame, score x1.5." }
+    friday: { id: "friday", name: "Friday 17:00", fuse: 0.9, tests: 1, blame: 0, multiplier: 1.5,
+              blurb: "90% of the fuse, one test run per level, no blame, score x1.5." }
   };
   function modeOf(id) { return MODES[id] || MODES.normal; }
 
@@ -212,10 +212,30 @@
   var WRONG_DEPLOY_PENALTY = 10; // seconds lost per failed deploy
   var WARN_SECONDS = 10;         // the calm pulse starts here
 
-  // Seconds on the fuse for a scenario at a position in the run.
-  function fuseSeconds(hunkCount, levelIndex, mode) {
-    var m = modeOf(mode);
-    return Math.max(Math.round(30 * m.fuse), Math.round((25 + 20 * hunkCount - 3 * levelIndex) * m.fuse));
+  // ---- Human-like delay model, shared by the fuse and tools/solver.js ----
+  // A careful human glances at the brief and test names, reads each hunk for a
+  // few seconds (more for longer sides, more again for a trap), picks a side
+  // with one key, runs the tests once, then deploys.
+  var HUMAN = { glance: 2, hunkBase: 2, perLine: 0.6, trapExtra: 3, act: 1, readTests: 1, deploy: 1 };
+  function humanSeconds(scenario) {
+    var t = HUMAN.glance;
+    hunksOf(scenario).forEach(function (h, i) {
+      t += HUMAN.hunkBase + HUMAN.perLine * (h.ours.lines.length + h.theirs.lines.length) + HUMAN.act;
+      if (scenario.trap && scenario.trap.hunk === i) t += HUMAN.trapExtra;
+    });
+    return t + RUN_TESTS_COST + HUMAN.readTests + HUMAN.deploy;
+  }
+
+  // Normal mode leaves the careful human about 22% spare on the first level,
+  // shrinking by 0.4 points per level down to 12% (the heat). Friday 17:00
+  // multiplies the fuse, which is what makes it tight.
+  var SPARE_FIRST = 0.22, SPARE_STEP = 0.004, SPARE_LAST = 0.12;
+  function spareTarget(levelIndex) {
+    return Math.max(SPARE_LAST, SPARE_FIRST - SPARE_STEP * Math.max(0, levelIndex));
+  }
+  function fuseSeconds(scenario, levelIndex, mode) {
+    var exact = humanSeconds(scenario) / (1 - spareTarget(levelIndex));
+    return Math.max(10, Math.round(exact * modeOf(mode).fuse));
   }
 
   function newTimer(totalSeconds, nowMs) {
@@ -502,7 +522,7 @@
     combinations: combinations, winningCombos: winningCombos,
     withMarkers: withMarkers, LABELS: LABELS, initialChoices: initialChoices,
     applyChoice: applyChoice, choiceForKey: choiceForKey, moveFocus: moveFocus, rows: rows, panel: panel, deploy: deploy, formatTime: formatTime,
-    WRONG_DEPLOY_PENALTY: WRONG_DEPLOY_PENALTY, WARN_SECONDS: WARN_SECONDS, fuseSeconds: fuseSeconds,
+    WRONG_DEPLOY_PENALTY: WRONG_DEPLOY_PENALTY, WARN_SECONDS: WARN_SECONDS, fuseSeconds: fuseSeconds, humanSeconds: humanSeconds, spareTarget: spareTarget, HUMAN: HUMAN,
     newTimer: newTimer, remaining: remaining, expired: expired, penalize: penalize, tension: tension,
     announceKey: announceKey, contrastRatio: contrastRatio, announceText: announceText, levelOrder: levelOrder, levelScore: levelScore,
     newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, recordHotfix: recordHotfix,

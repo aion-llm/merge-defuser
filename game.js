@@ -249,7 +249,7 @@
     clean = true;
     phase = "play";
     lastKey = -1;
-    timer = L.newTimer(L.fuseSeconds(hunkCount, run.level, mode), now());
+    timer = L.newTimer(L.fuseSeconds(scenario, run.level, mode), now());
     overlay.hidden = true;
     overlay.textContent = "";
     verdict.textContent = "";
