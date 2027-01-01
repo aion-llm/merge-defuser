@@ -555,6 +555,197 @@
       ],
       solution: ["both", "ours", "ours"]
     },
+    {
+      id: "flag-day", title: "Flag Day", difficulty: 2,
+      brief: "A feature flag, its default, and a banner nobody asked for.",
+      segments: [
+        T(["const flags = {"]),
+        H(S("feat: new checkout on for everyone", "written before the outage",
+              ["  newCheckout: true,"]),
+          S("fix: new checkout off until QA says so", "QA",
+              ["  newCheckout: false,"])),
+        T(["};", "", "function banner(user) {"]),
+        H(S("feat: confetti for every visit", "the growth team",
+              ["  return confetti(user);"]),
+          S("fix: confetti only on birthdays", "the person with the migraine",
+              ["  return user.birthday ? confetti(user) : \"\";"])),
+        H(S("chore: thank the user twice", "a copy editor",
+              ["  return \"Thanks!\" + \" Thanks!\";"]),
+          S("chore: thank the user once", "a different copy editor",
+              ["  return \"Thanks!\";"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "the new checkout is off until QA signs off", pass: [[0, ["theirs"]]] },
+        { name: "no confetti on ordinary days", pass: [[1, ["theirs"]]] },
+        { name: "the thank-you is said once", pass: [[2, ["theirs"]]] },
+        { name: "every function still returns", pass: [[1, ["ours", "theirs"]], [2, ["ours", "theirs"]]] }
+      ],
+      solution: ["theirs", "theirs", "theirs"]
+    },
+    {
+      id: "clock-watchers", title: "UTC Is a Lifestyle", difficulty: 2,
+      brief: "Two engineers fixed the same date bug from opposite ends of the planet.",
+      segments: [
+        T(["function dayKey(date) {"]),
+        H(S("fix: use the local day", "written at the airport",
+              ["  const d = date.getDate();"]),
+          S("fix: use the UTC day", "written on the server",
+              ["  const d = date.getUTCDate();"])),
+        H(S("fix: months start at one", "a calendar enthusiast",
+              ["  const m = date.getUTCMonth() + 1;"]),
+          S("fix: months start at zero", "a programmer",
+              ["  const m = date.getUTCMonth();"])),
+        H(S("chore: zero pad the day", "the tidy one",
+              ["  return m + \"-\" + String(d).padStart(2, \"0\");"]),
+          S("chore: skip the padding", "the quick one",
+              ["  return m + \"-\" + d;"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "a night-owl in Auckland gets the server's day", pass: [[0, ["theirs"]]] },
+        { name: "January is month 1 in the key", pass: [[1, ["ours"]]] },
+        { name: "March 5th sorts as 3-05", pass: [[2, ["ours"]]] },
+        { name: "builds a key from a month and a day", pass: [[0, ["ours", "theirs"]], [2, ["ours", "theirs"]]] }
+      ],
+      solution: ["theirs", "ours", "ours"]
+    },
+    {
+      id: "twin-helpers", title: "Twin Helpers", difficulty: 3, trap: { hunk: 0, choice: "both" },
+      brief: "Both branches wrote the same helper. Taking both defines it twice.",
+      segments: [
+        H(S("feat: add slugify, blog edition", "the blog team",
+              ["function slugify(s) { return s.trim().toLowerCase().replace(/ /g, \"-\"); }"]),
+          S("feat: add slugify, docs edition", "the docs team",
+              ["function slugify(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, \"-\"); }"])),
+        T(["", "function postUrl(post) {"]),
+        H(S("fix: keep the date in the url", "the blog team",
+              ["  return \"/\" + post.date + \"/\" + slugify(post.title);"]),
+          S("fix: drop the date, urls are forever", "the docs team",
+              ["  return \"/\" + slugify(post.title);"])),
+        T(["}", "", "function indexUrl(pages) {"]),
+        H(S("chore: link every page", "the intern",
+              ["  return pages.map(postUrl);"]),
+          S("chore: link the first ten pages", "the intern, wiser",
+              ["  return pages.slice(0, 10).map(postUrl);"])),
+        H(S("chore: end the list politely", "a copy editor",
+              ["  // end of list"]),
+          S("chore: end the list with a joke", "a different copy editor",
+              ["  // that's all, folks"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "slugify is defined exactly once", pass: [[0, ["ours", "theirs", "none"]]] },
+        { name: "postUrl can call slugify", pass: [[0, ["ours", "theirs", "both"]]] },
+        { name: "punctuation never reaches a url (\"Hi, you!\" becomes hi-you-)", pass: [[0, ["theirs"]]] },
+        { name: "urls do not change when a post is re-dated", pass: [[1, ["theirs"]]] },
+        { name: "the index lists every page", pass: [[2, ["ours"]]] },
+        { name: "no jokes in comments", pass: [[3, ["ours", "none"]]] },
+        { name: "the closing comment says the list ends", pass: [[3, ["ours", "both"]]] }
+      ],
+      solution: ["theirs", "theirs", "ours", "ours"]
+    },
+    {
+      id: "vanishing-act", title: "The Vanishing Helper", difficulty: 3, trap: { hunk: 0, choice: "none" },
+      brief: "One side deleted a helper as dead code. It is not dead. It is sleeping.",
+      segments: [
+        H(S("refactor: delete unused isAdmin", "the tidy one",
+              []),
+          S("chore: keep isAdmin, it is not ours", "the person who reads the whole file",
+              ["function isAdmin(user) { return user.role === \"admin\"; }"])),
+        T(["", "function openVault(user) {"]),
+        H(S("fix: admins only", "the security team",
+              ["  if (!isAdmin(user)) return \"no\";"]),
+          S("perf: skip the check, it is slow", "written at 2am",
+              ["  // the check was slow"])),
+        T(["  return vault.open();", "}", "", "function openDoor(user) {"]),
+        H(S("fix: staff can open the door", "facilities",
+              ["  return user.role === \"staff\" || user.role === \"admin\";"]),
+          S("fix: only admins open the door", "security, later",
+              ["  return isAdmin(user);"])),
+        H(S("chore: document the door", "the docs team",
+              ["  // the door opens for staff and admins"]),
+          S("chore: document the door, wrongly", "the docs team, at 5pm",
+              ["  // the door opens for everyone"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "isAdmin still exists, the vault calls it", pass: [[0, ["theirs", "both"]]] },
+        { name: "isAdmin is defined once", pass: [[0, ["theirs", "none"]]] },
+        { name: "the vault refuses non-admins", pass: [[1, ["ours"]]] },
+        { name: "the door opens for staff as well as admins", pass: [[2, ["ours"]]] },
+        { name: "comments do not lie about the door", pass: [[3, ["ours", "none"]]] },
+        { name: "the door is documented", pass: [[3, ["ours", "theirs", "both"]]] }
+      ],
+      solution: ["theirs", "ours", "ours", "ours"]
+    },
+    {
+      id: "migration-order", title: "Migration Order", difficulty: 3,
+      brief: "Two migrations, one table, and a very specific order of operations.",
+      segments: [
+        T(["-- migration 0042"]),
+        H(S("db: add the email column", "the accounts team",
+              ["ALTER TABLE users ADD COLUMN email TEXT;"]),
+          S("db: rename name to full_name", "the profiles team",
+              ["ALTER TABLE users RENAME COLUMN name TO full_name;"])),
+        H(S("db: backfill emails from the old system", "the accounts team",
+              ["UPDATE users SET email = legacy_email;"]),
+          S("db: drop the legacy email", "the profiles team",
+              ["ALTER TABLE users DROP COLUMN legacy_email;"])),
+        H(S("db: index the new column", "a worried DBA",
+              ["CREATE INDEX users_email ON users (email);"]),
+          S("db: index the name, twice for luck", "a hopeful engineer",
+              ["CREATE INDEX users_name ON users (name);"])),
+        H(S("db: delete the users table, it is Friday", "a tired engineer",
+              ["DROP TABLE users;"]),
+          S("db: keep the users table", "everyone else",
+              ["-- users stays"])),
+        T(["-- done"])
+      ],
+      tests: [
+        { name: "users.email exists", pass: [[0, ["ours", "both"]]] },
+        { name: "users.full_name exists, the profile page needs it", pass: [[0, ["theirs", "both"]]] },
+        { name: "existing users get their email from legacy_email", pass: [[1, ["ours", "both"]]] },
+        { name: "legacy_email is gone when the release ends", pass: [[1, ["theirs", "both"]]] },
+        { name: "the backfill runs before legacy_email is dropped", pass: [[1, ["both"]]] },
+        { name: "index only columns that still exist after this migration", pass: [[2, ["ours"]]] },
+        { name: "users is still there on Monday", pass: [[3, ["theirs"]]] }
+      ],
+      solution: ["both", "both", "ours", "theirs"]
+    },
+    {
+      id: "session-sprawl", title: "Session Sprawl", difficulty: 3,
+      brief: "Login, logout, and a cleanup job that remembers everything except what it is for.",
+      segments: [
+        T(["function login(user) {"]),
+        H(S("fix: sessions last one hour", "security",
+              ["  const expires = now() + 3600;"]),
+          S("fix: sessions last one year, people hate logging in", "growth",
+              ["  const expires = now() + 31536000;"])),
+        H(S("fix: store only the user id", "the privacy officer",
+              ["  const session = { id: user.id, expires: expires };"]),
+          S("feat: store the whole user, it is handy", "a very tired engineer",
+              ["  const session = { user: user, expires: expires };"])),
+        T(["  sessions.add(session);", "}", "", "function sweep() {"]),
+        H(S("fix: remove sessions that have not expired yet", "a very tired engineer, later",
+              ["  sessions.removeIf((s) => s.expires > now());"]),
+          S("fix: remove expired sessions", "the on-call",
+              ["  sessions.removeIf((s) => s.expires < now());"])),
+        H(S("chore: report how many were swept", "the dashboard fan",
+              ["  return metrics.gauge(\"swept\", sessions.removedCount());"]),
+          S("chore: report nothing, quietly", "the dashboard fan, offline",
+              ["  return undefined;"])),
+        T(["}"])
+      ],
+      tests: [
+        { name: "a session never outlives a day", pass: [[0, ["ours"]]] },
+        { name: "sessions hold no passwords or emails", pass: [[1, ["ours"]]] },
+        { name: "live sessions survive the sweep", pass: [[2, ["theirs"]]] },
+        { name: "the sweep reports a number", pass: [[3, ["ours"]]] },
+        { name: "each function has one return or none", pass: [[3, ["ours", "theirs"]]] }
+      ],
+      solution: ["ours", "ours", "theirs", "ours"]
+    }
   ];
 
   if (typeof module !== "undefined" && module.exports) module.exports = scenarios;
