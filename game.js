@@ -2,9 +2,13 @@
   "use strict";
   var L = window.MDLogic;
   var order = L.levelOrder(window.MDScenarios);
+  var mode = L.modeFromSearch(window.location.search);
   var run = L.newRun();
+  var store = null;
+  try { store = window.localStorage; } catch (e) { store = null; }
+  var titleEl = document.getElementById("title");
   var scenario = order[0];
-  var timer = null, clean = true, phase = "play", lastKey = -1;
+  var timer = null, clean = true, phase = "start", lastKey = -1;
   var fuseText = document.getElementById("fuse");
   var fuseBar = document.getElementById("fusebar");
   var fuseFill = document.getElementById("fusefill");
@@ -24,7 +28,7 @@
   var hunkCount = 0;
   var choices = [];
   var focus = 0;
-  var powerups = L.newPowerups();
+  var powerups = L.newPowerups(mode);
   var lastRun = null;
   var memory = {};
   var blamed = [];
@@ -115,7 +119,7 @@
     runBtn.textContent = "RUN TESTS (t) x" + L.usesLeft(powerups, "tests") + " -" + L.RUN_TESTS_COST + "s";
     rerereBtn.textContent = "RERERE (r) x" + L.usesLeft(powerups, "rerere");
     rerereBtn.disabled = phase !== "play" || !L.usesLeft(powerups, "rerere");
-    blameBtn.textContent = "BLAME (b) x" + L.usesLeft(powerups, "blame");
+    blameBtn.textContent = mode === "friday" ? "BLAME (b) off on Friday" : "BLAME (b) x" + L.usesLeft(powerups, "blame");
     blameBtn.disabled = phase !== "play" || !L.usesLeft(powerups, "blame");
     runBtn.disabled = phase !== "play" || !L.usesLeft(powerups, "tests");
   }
@@ -171,8 +175,9 @@
     var d = L.deploy(scenario, choices);
     if (d.status === "win") {
       var left = L.remaining(timer, now());
-      var res = L.clearLevel(run, hunkCount, left, clean);
+      var res = L.clearLevel(run, hunkCount, left, clean, mode);
       run = res.run;
+      if (store) L.saveBest(store, mode, run.score);
       memory = L.remember(memory, scenario, choices);
       phase = "won";
       showWin(res.gained, left);
@@ -227,7 +232,8 @@
   }
 
   function updateScore() {
-    scoreEl.textContent = levelLabel() + " | score " + run.score + " | streak " + run.streak;
+    scoreEl.textContent = L.modeOf(mode).name + " | " + levelLabel() + " | score " + run.score +
+      " | streak " + run.streak + " | best " + (store ? L.loadBest(store, mode) : 0);
   }
 
   function startLevel() {
@@ -235,13 +241,13 @@
     hunkCount = L.hunksOf(scenario).length;
     choices = L.initialChoices(scenario);
     focus = 0;
-    powerups = L.newPowerups();
+    powerups = L.newPowerups(mode);
     lastRun = null;
     blamed = [];
     clean = true;
     phase = "play";
     lastKey = -1;
-    timer = L.newTimer(L.fuseSeconds(hunkCount, run.level), now());
+    timer = L.newTimer(L.fuseSeconds(hunkCount, run.level, mode), now());
     overlay.hidden = true;
     overlay.textContent = "";
     verdict.textContent = "";
@@ -276,7 +282,7 @@
       L.formatTime(left) + " left on the fuse."));
     overlay.appendChild(el("p", null, "+" + gained + " points | total " + run.score +
       " | streak " + run.streak + (clean ? "" : " (a failed deploy broke the streak)")));
-    overlay.appendChild(last ? panelButton("PLAY AGAIN", function () { run = L.newRun(); memory = {}; startLevel(); })
+    overlay.appendChild(last ? panelButton("PLAY AGAIN", showStart)
                              : panelButton("NEXT LEVEL", startLevel));
     overlay.lastChild.focus();
   }
@@ -306,6 +312,41 @@
     overlay.lastChild.focus();
   }
 
+  // ---- start screen: pick a mode (?mode=friday skips it) ----
+  function begin(id) {
+    mode = id;
+    run = L.newRun();
+    memory = {};
+    titleEl.textContent = L.modeTitle(mode);
+    document.title = "merge-defuser (" + L.modeOf(mode).name + ")";
+    startLevel();
+  }
+
+  function showStart() {
+    phase = "start";
+    timer = null;
+    titleEl.textContent = "merge-defuser";
+    document.title = "merge-defuser";
+    fuseText.textContent = "--:--";
+    fuseFill.style.width = "100%";
+    fuseBar.className = "fusebar amber";
+    show("Choose a mode", "start");
+    ["normal", "friday"].forEach(function (id) {
+      var m = L.modeOf(id);
+      var b = panelButton(m.name.toUpperCase() + " (" + (id === "normal" ? "1" : "2") + ")", function () { begin(id); });
+      overlay.appendChild(b);
+      overlay.appendChild(el("p", "dim", m.blurb + " Best: " + (store ? L.loadBest(store, id) : 0) + "."));
+    });
+    overlay.querySelector("button").focus();
+    renderPowerups();
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (phase !== "start" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "1") begin("normal");
+    else if (e.key === "2") begin("friday");
+  });
+
   setInterval(tick, 250);
-  startLevel();
+  if (/[?&]mode=/.test(window.location.search)) begin(mode); else showStart();
 })();

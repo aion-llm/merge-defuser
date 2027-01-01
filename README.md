@@ -34,6 +34,13 @@ calmer afternoon.
 - Everything is original: the text, the art and the mechanics. It is a code
   reading puzzle, nothing more.
 
+## Modes
+
+Pick one on the start screen (keys 1 and 2) or open `index.html?mode=friday`.
+**Friday 17:00** is the hard mode: about 60 percent of the fuse, one run-tests
+use per level, no blame, score x1.5. The title bar shows the mode and the best
+score is kept separately per mode in `localStorage`.
+
 ## Run it
 
 Open `index.html` in a browser. No build step, no dependencies, no network
