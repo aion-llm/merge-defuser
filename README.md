@@ -27,7 +27,7 @@ calls, no tracking. Tests for the logic: `node test.js`.
 
 ## Status
 
-Work in progress: the terminal shell and the scenario data exist; the
+Work in progress: the terminal shell, the scenario format and eight scenarios exist; the
 playable board is next.
 
 ## License

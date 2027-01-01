@@ -8,6 +8,8 @@
     ["bad", "Automatic merge failed; fix conflicts and then commit the result."],
     ["dim", ""],
     ["warn", "The deploy window closes in forty seconds. Nobody is reading this."],
+    ["dim", window.MDScenarios.length + " conflicts loaded, longest hunk: " +
+      window.MDLogic.hunksOf(window.MDScenarios[0]).length + ". Tests: red."],
     ["dim", ""]
   ];
   lines.forEach(function (l) {
