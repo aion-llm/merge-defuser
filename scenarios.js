@@ -745,6 +745,24 @@
         { name: "each function has one return or none", pass: [[3, ["ours", "theirs"]]] }
       ],
       solution: ["ours", "ours", "theirs", "ours"]
+    },
+    {
+      id: "mute-button", title: "Mute Button", difficulty: 1,
+      brief: "The notification settings page has a mute switch. The notifier never heard of it.",
+      segments: [
+        T(["function notify(user, message) {"]),
+        H(S("fix: respect the mute setting", "the support team",
+              ["  if (user.muted) return;"]),
+          S("chore: leave a reminder for later", "written on a Friday",
+              ["  // TODO: respect the mute setting"])),
+        T(["  send(user.email, message);", "}"])
+      ],
+      tests: [
+        { name: "muted users get nothing", pass: [[0, ["ours"]]] },
+        { name: "everyone else still gets the message", pass: [[0, ["ours", "theirs"]]] },
+        { name: "no TODO ships in this function", pass: [[0, ["ours"]]] }
+      ],
+      solution: ["ours"]
     }
   ];
 
