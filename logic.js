@@ -188,19 +188,22 @@
 
   // Best score per mode, kept under separate localStorage keys.
   // `storage` is anything with getItem/setItem (localStorage, or a fake).
-  function bestKey(id) { return "merge-defuser.best." + modeOf(id).id; }
-  function loadBest(storage, id) {
+  // `variant` is optional: "daily-2027-01-01" or "seed-42" keep their own best.
+  function bestKey(id, variant) {
+    return "merge-defuser.best." + modeOf(id).id + (variant ? "." + variant : "");
+  }
+  function loadBest(storage, id, variant) {
     try {
-      var n = parseInt(storage.getItem(bestKey(id)), 10);
+      var n = parseInt(storage.getItem(bestKey(id, variant)), 10);
       return n > 0 ? n : 0;
     } catch (e) { return 0; }
   }
   // Stores the score when it beats the best. Returns the best after the call.
-  function saveBest(storage, id, score) {
-    var best = loadBest(storage, id);
+  function saveBest(storage, id, score, variant) {
+    var best = loadBest(storage, id, variant);
     if (score > best) {
       best = score;
-      try { storage.setItem(bestKey(id), String(score)); } catch (e) { /* private mode: fine */ }
+      try { storage.setItem(bestKey(id, variant), String(score)); } catch (e) { /* private mode: fine */ }
     }
     return best;
   }
@@ -273,7 +276,7 @@
     return Math.round(base * modeOf(mode).multiplier);
   }
 
-  function newRun() { return { level: 0, score: 0, streak: 0, cleared: 0 }; }
+  function newRun() { return { level: 0, score: 0, streak: 0, cleared: 0, hotfixes: 0, secondsLeft: 0 }; }
 
   // Returns { run, gained }. `clean` is true when no deploy failed on this level.
   function clearLevel(run, hunkCount, secondsLeft, clean, mode) {
@@ -281,16 +284,109 @@
     return {
       gained: gained,
       run: { level: run.level + 1, score: run.score + gained,
-             streak: clean ? run.streak + 1 : 0, cleared: run.cleared + 1 }
+             streak: clean ? run.streak + 1 : 0, cleared: run.cleared + 1,
+             hotfixes: run.hotfixes || 0,
+             secondsLeft: (run.secondsLeft || 0) + Math.floor(secondsLeft) }
     };
   }
 
   // Losing keeps the score but ends the streak; the same level is retried.
   function loseLevel(run) {
-    return { level: run.level, score: run.score, streak: 0, cleared: run.cleared };
+    return { level: run.level, score: run.score, streak: 0, cleared: run.cleared,
+             hotfixes: run.hotfixes || 0, secondsLeft: run.secondsLeft || 0 };
+  }
+
+  // A failed deploy is a hotfix. Returns a new run.
+  function recordHotfix(run) {
+    return { level: run.level, score: run.score, streak: run.streak, cleared: run.cleared,
+             hotfixes: (run.hotfixes || 0) + 1, secondsLeft: run.secondsLeft || 0 };
   }
 
   function runFinished(run, levelCount) { return run.level >= levelCount; }
+
+  // ---- Daily seed. The date is always passed in; nothing here reads a clock. ----
+  // "YYYY-MM-DD" in UTC from a Date the caller made.
+  function utcDateString(date) {
+    function p(n, w) { var t = String(n); while (t.length < w) t = "0" + t; return t; }
+    return p(date.getUTCFullYear(), 4) + "-" + p(date.getUTCMonth() + 1, 2) + "-" + p(date.getUTCDate(), 2);
+  }
+
+  // FNV-1a hash of a string, as an unsigned 32-bit number.
+  function hashString(str) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function seedForDate(dateString) { return hashString("merge-defuser:" + dateString); }
+
+  // Small deterministic generator (mulberry32). Returns a function giving [0, 1).
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  var DAILY_COUNT = 5;
+
+  // Picks `count` distinct scenarios for a seed, then orders them like a normal run.
+  function pickScenarios(all, seed, count) {
+    var n = Math.min(count || DAILY_COUNT, all.length);
+    var next = rng(seed);
+    var idx = all.map(function (s, i) { return i; });
+    for (var i = idx.length - 1; i > 0; i--) {
+      var j = Math.floor(next() * (i + 1));
+      var t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+    }
+    return levelOrder(idx.slice(0, n).sort(function (a, b) { return a - b; })
+      .map(function (k) { return all[k]; }));
+  }
+
+  function dailyScenarios(all, dateString) { return pickScenarios(all, seedForDate(dateString)); }
+
+  // Reads ?seed=N. Returns a non-negative integer, or null when absent or not a number.
+  function seedFromSearch(search) {
+    var m = /[?&]seed=(\d{1,10})(?:&|#|$)/.exec(search || "");
+    if (!m) return null;
+    var n = parseInt(m[1], 10);
+    return n <= 4294967295 ? n : null;
+  }
+
+  // ---- The share line: `merge-defuser: 5/5 resolved, 1m52s left, 0 hotfixes` ----
+  function shareTime(seconds) {
+    var s = Math.max(0, Math.floor(seconds));
+    var m = Math.floor(s / 60), r = s % 60;
+    return m > 0 ? m + "m" + (r < 10 ? "0" : "") + r + "s" : r + "s";
+  }
+
+  // `label` is optional, e.g. "daily 2027-01-01" or "seed 42".
+  function shareLine(run, levelCount, label) {
+    var hf = run.hotfixes || 0;
+    return "merge-defuser: " + run.cleared + "/" + levelCount + " resolved, " +
+      shareTime(run.secondsLeft || 0) + " left, " + hf + " hotfix" + (hf === 1 ? "" : "es") +
+      (label ? " [" + label + "]" : "");
+  }
+
+  // Copies with navigator.clipboard when there is one; otherwise (or when it
+  // refuses) calls `select()` so the player can copy by hand. Resolves to
+  // "copied" or "selected".
+  function copyShare(nav, text, select) {
+    function fallback() { try { select(); } catch (e) { /* nothing more to try */ } return "selected"; }
+    try {
+      if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+        return Promise.resolve(nav.clipboard.writeText(text)).then(function () { return "copied"; }, fallback);
+      }
+    } catch (e) { /* fall through */ }
+    return Promise.resolve(fallback());
+  }
 
   // ---- The tests panel shows the LAST RUN only. Running costs fuse time. ----
   var RUN_TESTS_COST = 5; // seconds
@@ -394,7 +490,10 @@
     WRONG_DEPLOY_PENALTY: WRONG_DEPLOY_PENALTY, WARN_SECONDS: WARN_SECONDS, fuseSeconds: fuseSeconds,
     newTimer: newTimer, remaining: remaining, expired: expired, penalize: penalize, tension: tension,
     announceKey: announceKey, announceText: announceText, levelOrder: levelOrder, levelScore: levelScore,
-    newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, runFinished: runFinished,
+    newRun: newRun, clearLevel: clearLevel, loseLevel: loseLevel, recordHotfix: recordHotfix,
+    utcDateString: utcDateString, hashString: hashString, seedForDate: seedForDate, rng: rng, DAILY_COUNT: DAILY_COUNT,
+    pickScenarios: pickScenarios, dailyScenarios: dailyScenarios, seedFromSearch: seedFromSearch,
+    shareTime: shareTime, shareLine: shareLine, copyShare: copyShare, runFinished: runFinished,
     hunkSignature: hunkSignature, remember: remember, rerere: rerere, blame: blame,
     RUN_TESTS_COST: RUN_TESTS_COST, POWERUP_LIMITS: POWERUP_LIMITS, newPowerups: newPowerups, usesLeft: usesLeft,
     spendPowerup: spendPowerup, runTests: runTests, testsView: testsView, failingTests: failingTests

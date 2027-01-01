@@ -5,9 +5,15 @@ var scenarios = require("./scenarios.js");
 
 var TRAPS_EXPECTED = 8;
 var failures = 0;
+var pending = [];
 function check(name, fn) {
-  try { fn(); console.log("ok   " + name); }
-  catch (e) { failures++; console.log("FAIL " + name + "\n     " + e.message); }
+  function bad(e) { failures++; console.log("FAIL " + name + "\n     " + e.message); }
+  try {
+    var r = fn();
+    if (r && typeof r.then === "function") {
+      pending.push(r.then(function () { console.log("ok   " + name); }, bad));
+    } else console.log("ok   " + name);
+  } catch (e) { bad(e); }
 }
 
 check("scenarios have unique ids", function () {
@@ -363,6 +369,93 @@ check("best score is stored under a separate key per mode", function () {
   assert.strictEqual(L.saveBest(broken, "normal", 9), 9);
 });
 
+check("daily pick: deterministic for a date, five distinct scenarios", function () {
+  var a = L.dailyScenarios(scenarios, "2027-01-01").map(function (s) { return s.id; });
+  var b = L.dailyScenarios(scenarios, "2027-01-01").map(function (s) { return s.id; });
+  assert.deepStrictEqual(a, b);
+  assert.strictEqual(a.length, 5);
+  assert.strictEqual(new Set(a).size, 5);
+  a.forEach(function (id) { assert(scenarios.some(function (s) { return s.id === id; })); });
+  var picked = L.dailyScenarios(scenarios, "2027-01-01");
+  for (var i = 1; i < picked.length; i++) assert(L.hunksOf(picked[i - 1]).length <= L.hunksOf(picked[i]).length);
+});
+check("daily pick: differs across dates and always has five distinct", function () {
+  var seen = {};
+  for (var d = 1; d <= 28; d++) {
+    var date = "2027-02-" + (d < 10 ? "0" : "") + d;
+    var ids = L.dailyScenarios(scenarios, date).map(function (s) { return s.id; });
+    assert.strictEqual(new Set(ids).size, 5, date);
+    seen[ids.slice().sort().join(",")] = 1;
+  }
+  assert(Object.keys(seen).length >= 20, "distinct daily sets: " + Object.keys(seen).length);
+  assert.notDeepStrictEqual(L.dailyScenarios(scenarios, "2027-01-01").map(function (s) { return s.id; }),
+                            L.dailyScenarios(scenarios, "2027-01-02").map(function (s) { return s.id; }));
+});
+check("the date comes in as an argument and is read in UTC", function () {
+  assert.strictEqual(L.utcDateString(new Date(Date.UTC(2027, 0, 1, 23, 59, 59))), "2027-01-01");
+  assert.strictEqual(L.utcDateString(new Date(Date.UTC(2027, 11, 9, 0, 0, 0))), "2027-12-09");
+  assert.strictEqual(L.seedForDate("2027-01-01"), L.seedForDate("2027-01-01"));
+  assert.notStrictEqual(L.seedForDate("2027-01-01"), L.seedForDate("2027-01-02"));
+});
+check("?seed=N picks the same five every time; junk is ignored", function () {
+  assert.strictEqual(L.seedFromSearch("?seed=42"), 42);
+  assert.strictEqual(L.seedFromSearch("?mode=friday&seed=7&x=1"), 7);
+  assert.strictEqual(L.seedFromSearch("?seed=abc"), null);
+  assert.strictEqual(L.seedFromSearch("?seed=99999999999"), null);
+  assert.strictEqual(L.seedFromSearch(""), null);
+  var a = L.pickScenarios(scenarios, 42).map(function (s) { return s.id; });
+  assert.deepStrictEqual(a, L.pickScenarios(scenarios, 42).map(function (s) { return s.id; }));
+  assert.strictEqual(new Set(a).size, 5);
+  assert.strictEqual(L.pickScenarios(scenarios.slice(0, 3), 1).length, 3);
+});
+check("hotfixes and seconds left are counted across a run", function () {
+  var r = L.recordHotfix(L.recordHotfix(L.newRun()));
+  assert.strictEqual(r.hotfixes, 2);
+  var a = L.clearLevel(r, 1, 50.9, false);
+  var b = L.clearLevel(a.run, 1, 62, true);
+  assert.strictEqual(b.run.secondsLeft, 112);
+  assert.strictEqual(b.run.hotfixes, 2);
+  assert.strictEqual(L.loseLevel(b.run).secondsLeft, 112);
+  assert.strictEqual(L.recordHotfix(b.run).cleared, 2);
+});
+check("share line format", function () {
+  var run = { level: 5, score: 900, streak: 5, cleared: 5, hotfixes: 0, secondsLeft: 112 };
+  assert.strictEqual(L.shareLine(run, 5), "merge-defuser: 5/5 resolved, 1m52s left, 0 hotfixes");
+  run.hotfixes = 1; run.secondsLeft = 45;
+  assert.strictEqual(L.shareLine(run, 5), "merge-defuser: 5/5 resolved, 45s left, 1 hotfix");
+  run.secondsLeft = 61;
+  assert.strictEqual(L.shareLine(run, 5, "daily 2027-01-01"), "merge-defuser: 5/5 resolved, 1m01s left, 1 hotfix [daily 2027-01-01]");
+  assert.strictEqual(L.shareTime(0), "0s");
+});
+check("copy: clipboard when it works, selection when it does not", function () {
+  var copied = null, selected = 0;
+  var good = { clipboard: { writeText: function (t) { copied = t; return Promise.resolve(); } } };
+  var bad = { clipboard: { writeText: function () { return Promise.reject(new Error("denied")); } } };
+  var none = {};
+  var throws = { clipboard: { writeText: function () { throw new Error("sync"); } } };
+  function sel() { selected++; }
+  return Promise.all([
+    L.copyShare(good, "hello", sel), L.copyShare(bad, "hello", sel),
+    L.copyShare(none, "hello", sel), L.copyShare(throws, "hello", sel), L.copyShare(undefined, "hello", sel)
+  ]).then(function (r) {
+    assert.deepStrictEqual(r, ["copied", "selected", "selected", "selected", "selected"]);
+    assert.strictEqual(copied, "hello");
+    assert.strictEqual(selected, 4);
+  });
+});
+check("best score keeps daily and seeded runs apart", function () {
+  var store = {}, fake = {
+    getItem: function (k) { return k in store ? store[k] : null; },
+    setItem: function (k, v) { store[k] = v; }
+  };
+  L.saveBest(fake, "normal", 400);
+  L.saveBest(fake, "normal", 900, "daily-2027-01-01");
+  L.saveBest(fake, "normal", 100, "daily-2027-01-01");
+  assert.strictEqual(L.loadBest(fake, "normal"), 400);
+  assert.strictEqual(L.loadBest(fake, "normal", "daily-2027-01-01"), 900);
+  assert.strictEqual(L.loadBest(fake, "normal", "seed-42"), 0);
+});
+
 var V = require("./tools/validate.js");
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
 function problemsFor(mutate) {
@@ -407,5 +500,7 @@ check("validator: too few trap scenarios fails the set", function () {
   assert(/trap scenarios/.test(V.validate(scenarios, { minTraps: 99 }).join("\n")));
 });
 
-if (failures) { console.log(failures + " failed"); process.exit(1); }
-console.log("all passed");
+Promise.all(pending).then(function () {
+  if (failures) { console.log(failures + " failed"); process.exit(1); }
+  console.log("all passed");
+});
